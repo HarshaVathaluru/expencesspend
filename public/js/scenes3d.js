@@ -312,7 +312,7 @@ function renderCategory2DFallback(container, categories, onSelect) {
   container.innerHTML = `
     <div class="flex flex-col gap-2 p-3.5">
       ${top.map((c, idx) => `
-        <button type="button" class="flex w-full items-center justify-between rounded-xl border border-slate-700/60 bg-slate-900/70 px-3 py-2 text-left text-xs text-slate-100 transition hover:border-sky-400/60" data-cat-idx="${idx}">
+        <button type="button" class="flex w-full items-center justify-between rounded-xl border border-white/15 bg-white/10 backdrop-blur-md px-3 py-2 text-left text-xs text-slate-100 transition hover:border-emerald-400/60 hover:bg-white/15" data-cat-idx="${idx}">
           <span class="flex items-center gap-2"><img src="${c.iconPath}" alt="" width="22" height="22"><span>${c.name}</span></span>
           <span><strong>${fmtINR(c.totalPaise)}</strong> <span class="text-slate-400">(${c.sharePercent}%)</span></span>
         </button>

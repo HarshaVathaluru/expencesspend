@@ -1,5 +1,5 @@
-import { api, state, esc, fmtINR, animateCountUp, showToast, getTodayInUserTz } from './api.js?v=7';
-import { mountDashboardHero3D, mountCategoryExplorer3D, cleanupAllScenes } from './scenes3d.js?v=7';
+import { api, state, esc, fmtINR, animateCountUp, showToast, getTodayInUserTz } from './api.js?v=8';
+import { mountDashboardHero3D, mountCategoryExplorer3D, cleanupAllScenes } from './scenes3d.js?v=8';
 import {
   renderImportView,
   renderBudgetsView,
@@ -7,7 +7,7 @@ import {
   renderReportsView,
   renderEmailSettingsView,
   renderSettingsView
-} from './views-extra.js?v=7';
+} from './views-extra.js?v=8';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
@@ -660,11 +660,7 @@ document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const tab = btn.dataset.authTab;
     document.querySelectorAll('[data-auth-tab]').forEach((b) => {
-      const isAct = b === btn;
-      b.classList.toggle('active', isAct);
-      b.classList.toggle('bg-sky-500/20', isAct);
-      b.classList.toggle('text-sky-400', isAct);
-      b.classList.toggle('text-slate-400', !isAct);
+      b.classList.toggle('active', b === btn);
     });
     document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
     document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
@@ -775,8 +771,8 @@ function appendChatBubble(role, htmlBody) {
   wrap.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
   const bubble = document.createElement('div');
   bubble.className = role === 'user'
-    ? 'max-w-[85%] rounded-2xl rounded-br-sm bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950 px-3 py-2 font-medium shadow-sm'
-    : 'max-w-[90%] rounded-2xl rounded-bl-sm border border-slate-500/20 bg-slate-500/10 px-3 py-2 leading-relaxed';
+    ? 'pp-glass-accent max-w-[85%] rounded-2xl rounded-br-sm px-3 py-2 font-medium'
+    : 'pp-chat-bubble-bot max-w-[90%] rounded-2xl rounded-bl-sm px-3 py-2 leading-relaxed';
   bubble.innerHTML = htmlBody;
   wrap.appendChild(bubble);
   list.appendChild(wrap);

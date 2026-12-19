@@ -1,4 +1,4 @@
-import { api, state, esc, fmtINR, showToast, getTodayInUserTz } from './api.js?v=7';
+import { api, state, esc, fmtINR, showToast, getTodayInUserTz } from './api.js?v=8';
 
 function pillClass(status) {
   const s = String(status || '').toLowerCase();
@@ -87,7 +87,7 @@ export async function renderImportView(root, onRefreshAll) {
               </span>
             </div>
             <div class="grid gap-4 md:grid-cols-[200px_1fr]">
-              <div class="rounded-xl border border-slate-500/20 bg-slate-950/30 p-2 flex items-center justify-center">
+              <div class="pp-surface-sub p-2 flex items-center justify-center">
                 ${imagePreviewUrl ? `<img src="${imagePreviewUrl}" alt="Uploaded payment receipt" class="max-h-56 w-auto rounded-lg object-contain">` : ''}
               </div>
               <form id="form-img-tx" class="grid gap-3 sm:grid-cols-2">

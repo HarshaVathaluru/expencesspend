@@ -192,6 +192,52 @@
     @apply w-full min-h-[42px] rounded-xl px-3.5 py-2 text-sm outline-none transition-all duration-200 focus:border-emerald-400/80 focus:ring-4 focus:ring-emerald-500/20 focus:bg-white/10 dark:focus:bg-white/10;
   }
 
+  select.pp-input option {
+    background: var(--pp-surface-solid);
+    color: var(--pp-text);
+  }
+
+  /* Frosted Glass Segmented Auth Tabs */
+  .tab-btn {
+    color: var(--pp-muted);
+    border: 1px solid transparent;
+    @apply rounded-lg py-2 text-xs font-semibold transition-all duration-200 cursor-pointer hover:text-slate-900 dark:hover:text-white;
+  }
+
+  .tab-btn.active {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.24) 0%, rgba(13, 148, 136, 0.14) 100%);
+    border-color: rgba(16, 185, 129, 0.4);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 4px 14px -4px rgba(16, 185, 129, 0.35);
+    color: var(--accent);
+  }
+
+  /* Luminous Emerald Glass Accent Surface (FAB, Dock Add, User Bubble) */
+  .pp-glass-accent {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.92) 0%, rgba(5, 150, 105, 0.92) 100%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42), 0 6px 20px -4px rgba(16, 185, 129, 0.45);
+    color: #ffffff;
+  }
+
+  .pp-chat-bubble-bot {
+    background: var(--pp-surface-2);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--pp-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    color: var(--pp-text);
+  }
+
+  .pp-card tbody tr {
+    transition: background-color 180ms ease;
+  }
+
+  .pp-card tbody tr:hover {
+    background: rgba(16, 185, 129, 0.06);
+  }
+
   .pp-label {
     @apply flex flex-col gap-1.5 text-xs font-semibold tracking-wide;
     color: var(--pp-muted);
@@ -475,9 +521,7 @@
 }
 
 #ai-chat-fab {
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 8px 32px 0 rgba(16, 185, 129, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.4) !important;
+  box-shadow: 0 10px 32px -4px rgba(16, 185, 129, 0.5), inset 0 1px 1.5px rgba(255, 255, 255, 0.45) !important;
 }
 
 /* Glass Toast Notification */
