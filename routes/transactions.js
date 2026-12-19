@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const express = require('express');
 const multer = require('multer');
 const { z } = require('zod');
@@ -12,15 +13,25 @@ const txService = require('../lib/transactions');
 const router = express.Router();
 router.use(requireAuth);
 
-const uploadsRoot = path.resolve(process.cwd(), 'uploads');
-fs.mkdirSync(uploadsRoot, { recursive: true });
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const uploadsRoot = isServerless
+  ? path.join(os.tmpdir(), 'paisapilot-uploads')
+  : path.resolve(process.cwd(), 'uploads');
+
+function ensureUploadsDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+}
 
 const receiptUpload = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => {
-      const userDir = path.join(uploadsRoot, req.user.id);
-      fs.mkdirSync(userDir, { recursive: true });
-      cb(null, userDir);
+      try {
+        const userDir = path.join(uploadsRoot, req.user.id);
+        ensureUploadsDir(userDir);
+        cb(null, userDir);
+      } catch (err) {
+        cb(err);
+      }
     },
     filename: (req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();
