@@ -1,14 +1,28 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "buildCommand": "echo 'No build step required'",
   "functions": {
     "api/index.js": {
       "includeFiles": "views/**,public/**,database/**"
+    },
+    "api/email-scheduler.js": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "email-digest-and-alerts": {
+      "schedule": "*/15 * * * *",
+      "function": "api/email-scheduler"
     }
   },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/email-scheduler).*)",
       "destination": "/api/index.js"
     }
   ]
