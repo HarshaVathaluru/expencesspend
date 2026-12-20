@@ -1,4 +1,4 @@
-import { api, state, esc, fmtINR, showToast, getTodayInUserTz } from './api.js?v=8';
+import { api, state, esc, fmtINR, showToast, getTodayInUserTz } from './api.js?v=9';
 
 function pillClass(status) {
   const s = String(status || '').toLowerCase();
@@ -508,8 +508,8 @@ export async function renderEmailSettingsView(root) {
   root.innerHTML = `
     <div class="space-y-4">
       ${!emailCfg.brevoConfigured ? `
-        <div class="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs">
-          <strong class="text-amber-400">Brevo Credentials Needed:</strong> Set <code>BREVO_API_KEY</code> and verified <code>BREVO_SENDER_EMAIL</code> in server <code>.env</code> to dispatch live emails. Preview &amp; schedule configuration remain active.
+        <div class="pp-alert-warning">
+          <strong class="text-amber-700 dark:text-amber-300">Brevo Credentials Needed:</strong> Set <code>BREVO_API_KEY</code> and verified <code>BREVO_SENDER_EMAIL</code> in server <code>.env</code> to dispatch live emails. Preview &amp; schedule configuration remain active.
         </div>
       ` : ''}
 
@@ -561,7 +561,7 @@ export async function renderEmailSettingsView(root) {
               <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-prev-alert">Budget Alert (1 hr)</button>
             </div>
           </div>
-          <iframe id="email-preview-frame" title="PaisaPilot Email Preview" srcdoc="${esc(preview.html)}" class="h-[380px] w-full rounded-xl border border-slate-500/20 bg-slate-100"></iframe>
+          <iframe id="email-preview-frame" title="PaisaPilot Email Preview" srcdoc="${esc(preview.html)}" class="h-[380px] w-full rounded-2xl border border-white/40 dark:border-white/15 bg-white/95 shadow-inner"></iframe>
         </div>
       </div>
 

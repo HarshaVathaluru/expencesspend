@@ -1,5 +1,5 @@
-import { api, state, esc, fmtINR, animateCountUp, showToast, getTodayInUserTz } from './api.js?v=8';
-import { mountDashboardHero3D, mountCategoryExplorer3D, cleanupAllScenes } from './scenes3d.js?v=8';
+import { api, state, esc, fmtINR, animateCountUp, showToast, getTodayInUserTz } from './api.js?v=9';
+import { mountDashboardHero3D, mountCategoryExplorer3D, cleanupAllScenes } from './scenes3d.js?v=9';
 import {
   renderImportView,
   renderBudgetsView,
@@ -7,7 +7,7 @@ import {
   renderReportsView,
   renderEmailSettingsView,
   renderSettingsView
-} from './views-extra.js?v=8';
+} from './views-extra.js?v=9';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
@@ -132,14 +132,14 @@ async function renderDashboardView(root) {
   root.innerHTML = `
     <div class="space-y-4">
       ${summary.latestEmailFailure ? `
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs">
-          <span><strong class="text-rose-400">Email Failed:</strong> ${esc(summary.latestEmailFailure.failure_reason || 'Brevo did not accept the last digest.')}</span>
+        <div class="pp-alert-danger flex flex-wrap items-center justify-between gap-2">
+          <span><strong>Email Failed:</strong> ${esc(summary.latestEmailFailure.failure_reason || 'Brevo did not accept the last digest.')}</span>
           <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="email-settings">Check Email Settings</button>
         </div>
       ` : ''}
       ${summary.demoCount > 0 ? `
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/35 bg-sky-500/10 px-4 py-2.5 text-xs">
-          <span><strong class="text-sky-400">Demo Mode:</strong> Showing ${summary.demoCount} sample transaction(s).</span>
+        <div class="pp-alert-info flex flex-wrap items-center justify-between gap-2">
+          <span><strong class="text-sky-600 dark:text-sky-400">Demo Mode:</strong> Showing ${summary.demoCount} sample transaction(s).</span>
           <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-dash-clear-demo">Remove Demo Data</button>
         </div>
       ` : ''}
@@ -608,7 +608,7 @@ async function renderActiveRoute(route) {
     else if (route === 'email-settings') await renderEmailSettingsView(target);
     else if (route === 'settings') await renderSettingsView(target, refreshAll);
   } catch (err) {
-    target.innerHTML = `<div class="rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-700 dark:text-rose-300">Failed to load view: ${esc(err.message)}</div>`;
+    target.innerHTML = `<div class="pp-alert-danger p-4">Failed to load view: ${esc(err.message)}</div>`;
   }
 }
 
@@ -648,10 +648,10 @@ async function bootstrapUser() {
 function showAuthAlert(msg, isInfo = false) {
   const el = document.getElementById('auth-alert');
   el.textContent = msg;
-  el.className = `rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+  el.className = `rounded-xl backdrop-blur-md px-3.5 py-2.5 text-xs font-medium ${
     isInfo
-      ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
-      : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+      ? 'pp-alert-info text-sky-700 dark:text-sky-300'
+      : 'pp-alert-danger'
   }`;
   el.classList.remove('hidden');
 }
