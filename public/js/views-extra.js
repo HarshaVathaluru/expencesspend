@@ -460,29 +460,49 @@ export async function renderBudgetsView(root) {
   const data = await api(`/api/v1/budgets?monthKey=${encodeURIComponent(monthKey)}`);
   const spentMap = new Map((data.spentByCategory || []).map((c) => [c.categoryId, c.totalPaise]));
   const limitMap = new Map((data.categoryLimits || []).map((l) => [l.category_id, l.limit_paise]));
-  const overall = data.budget?.overall_limit_paise || 0;
+  const overall = Number(data.budget?.overall_limit_paise || 0);
+  const daily = Number(data.budget?.daily_limit_paise || 0);
+  const todaySpent = Number(data.todaySpentPaise || 0);
   const pct = overall > 0 ? Math.min(100, Math.round((data.netSpentPaise / overall) * 100)) : 0;
-  const [bYr, bMo] = String(data.monthKey || monthKey).split('-').map(Number);
-  const daysInMonth = bYr && bMo ? new Date(bYr, bMo, 0).getDate() : 30;
-  const dailyAvgPaise = overall > 0 ? Math.round(overall / daysInMonth) : 0;
+  const dailyPct = daily > 0 ? Math.min(100, Math.round((todaySpent / daily) * 100)) : 0;
 
   root.innerHTML = `
-    <div class="pp-card space-y-4 p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-semibold">Monthly &amp; Daily Avg Budget (${esc(data.monthKey)})</h3>
-          <div class="text-xs text-slate-400">Daily Avg Budget: <strong id="budget-daily-avg-label" class="text-emerald-400">${dailyAvgPaise > 0 ? `${fmtINR(dailyAvgPaise)} / day` : 'Set monthly budget'}</strong> (${daysInMonth} days)</div>
+    <div class="pp-card space-y-5 p-4">
+      <div class="grid gap-3 md:grid-cols-2">
+        <div class="pp-surface-sub space-y-2 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold">Monthly Budget (${esc(data.monthKey)})</h3>
+              <div class="text-[11px] text-slate-400">Independent monthly spending limit</div>
+            </div>
+            <strong class="text-xs sm:text-sm">${overall > 0 ? `${fmtINR(data.netSpentPaise)} / ${fmtINR(overall)} (${pct}%)` : 'Not set'}</strong>
+          </div>
+          <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-500/20">
+            <div class="h-full rounded-full transition-all duration-300 ${pct >= 95 ? 'bg-rose-400' : pct >= 75 ? 'bg-amber-400' : 'bg-emerald-400'}" style="width:${pct}%"></div>
+          </div>
         </div>
-        <strong class="text-sm">${overall > 0 ? `${fmtINR(data.netSpentPaise)} / ${fmtINR(overall)} (${pct}%)` : 'Not configured'}</strong>
-      </div>
-      <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-500/20">
-        <div class="h-full rounded-full transition-all duration-300 ${pct >= 95 ? 'bg-rose-400' : pct >= 75 ? 'bg-amber-400' : 'bg-emerald-400'}" style="width:${pct}%"></div>
+
+        <div class="pp-surface-sub space-y-2 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold">Daily Budget (${esc(data.todayDate || getTodayInUserTz())})</h3>
+              <div class="text-[11px] text-slate-400">Separate daily limit (triggers alert if exceeded)</div>
+            </div>
+            <strong class="text-xs sm:text-sm">${daily > 0 ? `${fmtINR(todaySpent)} / ${fmtINR(daily)} (${dailyPct}%)` : 'Not set'}</strong>
+          </div>
+          <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-500/20">
+            <div class="h-full rounded-full transition-all duration-300 ${dailyPct >= 95 ? 'bg-rose-400' : dailyPct >= 75 ? 'bg-amber-400' : 'bg-emerald-400'}" style="width:${dailyPct}%"></div>
+          </div>
+        </div>
       </div>
 
       <form id="form-budget" class="space-y-4">
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label class="pp-label">Overall Monthly Budget (INR)
-            <input type="number" step="1" name="overallLimit" value="${overall ? (overall / 100).toFixed(0) : ''}" placeholder="45000" required class="pp-input mt-1">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label class="pp-label">Monthly Budget (INR)
+            <input type="number" step="1" min="0" name="overallLimit" value="${overall ? (overall / 100).toFixed(0) : ''}" placeholder="20000" required class="pp-input mt-1">
+          </label>
+          <label class="pp-label">Daily Budget (INR)
+            <input type="number" step="1" min="0" name="dailyLimit" value="${daily ? (daily / 100).toFixed(0) : ''}" placeholder="500 (optional)" class="pp-input mt-1">
           </label>
           <label class="pp-label">Alert Thresholds (%)
             <input type="text" name="thresholds" value="${esc((data.budget?.alertThresholds || [50, 75, 90, 100]).join(','))}" class="pp-input mt-1">
@@ -533,6 +553,7 @@ export async function renderBudgetsView(root) {
       body: {
         monthKey: data.monthKey,
         overallLimit: fd.get('overallLimit'),
+        dailyLimit: fd.get('dailyLimit'),
         alertThresholds,
         resetDay: Number(fd.get('resetDay') || 1),
         rolloverEnabled: Boolean(fd.get('rolloverEnabled')),

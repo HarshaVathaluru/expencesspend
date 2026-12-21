@@ -7,7 +7,7 @@ import {
   renderReportsView,
   renderEmailSettingsView,
   renderSettingsView
-} from './views-extra.js?v=12';
+} from './views-extra.js?v=13';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
@@ -129,12 +129,22 @@ async function renderDashboardView(root) {
   const prevW = Math.round((summary.prevMonthSpentPaise / maxCmp) * 100);
   const curW = Math.round((summary.netSpentPaise / maxCmp) * 100);
 
+  const dismissedFailKey = (() => {
+    try { return localStorage.getItem('pp_dismissed_email_fail') || ''; } catch { return ''; }
+  })();
+  const emailFail = summary.latestEmailFailure && summary.latestEmailFailure.created_at !== dismissedFailKey
+    ? summary.latestEmailFailure
+    : null;
+
   root.innerHTML = `
     <div class="space-y-4">
-      ${summary.latestEmailFailure ? `
-        <div class="pp-alert-danger flex flex-wrap items-center justify-between gap-2">
-          <span><strong>Email Failed:</strong> ${esc(summary.latestEmailFailure.failure_reason || 'Brevo did not accept the last digest.')}</span>
-          <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="email-settings">Check Email Settings</button>
+      ${emailFail ? `
+        <div class="pp-alert-danger flex flex-wrap items-center justify-between gap-2" id="email-fail-banner">
+          <span class="min-w-0"><strong>Last Email Failed:</strong> ${esc(emailFail.failure_reason || 'Brevo did not accept the last digest.')}</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="email-settings">Send Test / Settings</button>
+            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-dismiss-email-fail" aria-label="Dismiss">&times;</button>
+          </div>
         </div>
       ` : ''}
       ${summary.demoCount > 0 ? `
@@ -170,7 +180,7 @@ async function renderDashboardView(root) {
         <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
           <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Spent Today</div>
           <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight truncate" id="kpi-today">₹0.00</div>
-          <div class="pp-num mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">${esc(summary.todayDate)} · 7d: ${fmtINR(summary.weekSpentPaise)}</div>
+          <div class="pp-num mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">${summary.dailyBudgetPaise > 0 ? `${summary.dailyBudgetUsedPercent}% of ${fmtINR(summary.dailyBudgetPaise)} daily` : `${esc(summary.todayDate)} · 7d: ${fmtINR(summary.weekSpentPaise)}`}</div>
         </div>
         <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
           <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Period Net Spent</div>
@@ -259,6 +269,13 @@ async function renderDashboardView(root) {
   animateCountUp(root.querySelector('#kpi-month'), summary.netSpentPaise);
   animateCountUp(root.querySelector('#kpi-income'), summary.incomePaise);
   if (budgetRemain !== null) animateCountUp(root.querySelector('#kpi-budget'), budgetRemain);
+
+  root.querySelector('#btn-dismiss-email-fail')?.addEventListener('click', () => {
+    try {
+      if (emailFail?.created_at) localStorage.setItem('pp_dismissed_email_fail', emailFail.created_at);
+    } catch {}
+    root.querySelector('#email-fail-banner')?.remove();
+  });
 
   root.querySelectorAll('[data-preset]').forEach((b) => {
     b.addEventListener('click', () => {

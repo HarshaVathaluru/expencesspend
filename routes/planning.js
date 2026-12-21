@@ -39,7 +39,9 @@ router.get('/budgets', async (req, res, next) => {
         : null,
       categoryLimits,
       spentByCategory: summary.categories,
-      netSpentPaise: summary.netSpentPaise
+      netSpentPaise: summary.netSpentPaise,
+      todaySpentPaise: summary.todaySpentPaise,
+      todayDate: summary.todayDate
     });
   } catch (err) {
     next(err);
@@ -53,6 +55,12 @@ router.put('/budgets', async (req, res, next) => {
     const overallLimitPaise = req.body?.overallLimitPaise !== undefined
       ? Number(req.body.overallLimitPaise)
       : toPaise(String(req.body?.overallLimit || '0'));
+    const rawDaily = req.body?.dailyLimitPaise !== undefined
+      ? req.body.dailyLimitPaise
+      : req.body?.dailyLimit;
+    const dailyLimitPaise = rawDaily === undefined || rawDaily === null || String(rawDaily).trim() === ''
+      ? 0
+      : (req.body?.dailyLimitPaise !== undefined ? Number(rawDaily) : toPaise(String(rawDaily)));
     const thresholds = Array.isArray(req.body?.alertThresholds)
       ? req.body.alertThresholds.map(Number).filter((n) => n > 0 && n <= 200)
       : [50, 75, 90, 100];
@@ -65,15 +73,15 @@ router.put('/budgets', async (req, res, next) => {
     if (!budgetId) {
       budgetId = newId('bdg');
       await db.run(
-        `INSERT INTO budgets (id, user_id, month_key, overall_limit_paise, alert_thresholds_json, rollover_enabled, reset_day, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [budgetId, req.user.id, monthKey, overallLimitPaise, JSON.stringify(thresholds), rolloverEnabled, resetDay, now, now]
+        `INSERT INTO budgets (id, user_id, month_key, overall_limit_paise, daily_limit_paise, alert_thresholds_json, rollover_enabled, reset_day, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [budgetId, req.user.id, monthKey, overallLimitPaise, dailyLimitPaise, JSON.stringify(thresholds), rolloverEnabled, resetDay, now, now]
       );
     } else {
       await db.run(
-        `UPDATE budgets SET overall_limit_paise = ?, alert_thresholds_json = ?, rollover_enabled = ?, reset_day = ?, updated_at = ?
+        `UPDATE budgets SET overall_limit_paise = ?, daily_limit_paise = ?, alert_thresholds_json = ?, rollover_enabled = ?, reset_day = ?, updated_at = ?
          WHERE id = ? AND user_id = ?`,
-        [overallLimitPaise, JSON.stringify(thresholds), rolloverEnabled, resetDay, now, budgetId, req.user.id]
+        [overallLimitPaise, dailyLimitPaise, JSON.stringify(thresholds), rolloverEnabled, resetDay, now, budgetId, req.user.id]
       );
     }
 

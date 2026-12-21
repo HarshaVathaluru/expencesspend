@@ -184,6 +184,7 @@ const SQLITE_MIGRATIONS = [
         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         month_key TEXT NOT NULL,
         overall_limit_paise INTEGER NOT NULL DEFAULT 0,
+        daily_limit_paise INTEGER NOT NULL DEFAULT 0,
         alert_thresholds_json TEXT NOT NULL DEFAULT '[50,75,90,100]',
         rollover_enabled INTEGER NOT NULL DEFAULT 0,
         reset_day INTEGER NOT NULL DEFAULT 1,
@@ -298,10 +299,16 @@ const PG_MIGRATIONS = [
       .replace(/\bINTEGER\b(?=\s+NOT NULL\s+CHECK\s+\(amount_paise)/g, 'BIGINT')
       .replace(/limit_paise INTEGER/g, 'limit_paise BIGINT')
       .replace(/overall_limit_paise INTEGER/g, 'overall_limit_paise BIGINT')
+      .replace(/daily_limit_paise INTEGER/g, 'daily_limit_paise BIGINT')
       .replace(/target_paise INTEGER/g, 'target_paise BIGINT')
       .replace(/current_paise INTEGER/g, 'current_paise BIGINT')
       .replace(/monthly_contribution_paise INTEGER/g, 'monthly_contribution_paise BIGINT')
       .replace(/rollover_paise INTEGER/g, 'rollover_paise BIGINT')
+  },
+  {
+    version: 2,
+    name: 'budgets_daily_limit_paise',
+    sql: `ALTER TABLE budgets ADD COLUMN IF NOT EXISTS daily_limit_paise BIGINT NOT NULL DEFAULT 0;`
   }
 ];
 
