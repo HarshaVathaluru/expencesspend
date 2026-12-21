@@ -278,14 +278,45 @@ test('8. Payment image preview, 4-day summary cadence, and immediate budget exce
     assert.equal(todayOnlySum.body.summary.budgetRemainingPaise, fullMonthSum.body.summary.budgetRemainingPaise);
   }
 
-  // 8f. Exceeding separate Daily Budget sends immediately (not queued for 1 hour)
+  // 8f. Strict cap: at most ONE budget alert email per user per calendar day
   await agentA.put('/api/v1/budgets').send({ monthKey: activeMonth, overallLimit: '50000', dailyLimit: '100' });
+  const sameDayLogs = await db.query(
+    `SELECT id FROM email_delivery_logs WHERE user_id = ? AND report_type = 'budget_exceeded'`,
+    [userIdA]
+  );
+  assert.equal(sameDayLogs.length, 1, 'Must send/queue at most 1 budget alert email per day');
+
+  // Simulate next day by removing today's log: daily budget alert now dispatches immediately (not queued 1 hr)
+  await db.run(`DELETE FROM email_delivery_logs WHERE user_id = ? AND report_type = 'budget_exceeded'`, [userIdA]);
+  await agentA.post('/api/v1/transactions').send({
+    amount: '250.00',
+    type: 'expense',
+    localDate: today,
+    merchant: 'Daily Limit Store',
+    categoryId: catFoodId,
+    paymentMethod: 'Other UPI'
+  });
   const dailyAlertLog = await db.get(
-    `SELECT report_type, status, idempotency_key, failure_reason FROM email_delivery_logs WHERE idempotency_key = ? ORDER BY created_at DESC LIMIT 1`,
+    `SELECT report_type, status, idempotency_key FROM email_delivery_logs WHERE idempotency_key = ? ORDER BY created_at DESC LIMIT 1`,
     [`${userIdA}:${today}:daily_budget_exceeded`]
   );
   assert.ok(dailyAlertLog, 'Daily budget exceeded alert should be logged immediately');
   assert.notEqual(dailyAlertLog.status, 'queued', 'Daily budget alert must dispatch immediately, not stay queued for 1 hr');
+
+  // Adding another expense the same day must NOT trigger a second alert
+  await agentA.post('/api/v1/transactions').send({
+    amount: '300.00',
+    type: 'expense',
+    localDate: today,
+    merchant: 'Second Expense Same Day',
+    categoryId: catFoodId,
+    paymentMethod: 'Other UPI'
+  });
+  const afterSecondTx = await db.query(
+    `SELECT id FROM email_delivery_logs WHERE user_id = ? AND report_type = 'budget_exceeded'`,
+    [userIdA]
+  );
+  assert.equal(afterSecondTx.length, 1, 'Second expense on same day must not send a second budget alert');
 });
 
 test('9. User custom categories CRUD and auto-creation during CSV upload', async () => {

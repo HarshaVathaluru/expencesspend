@@ -698,7 +698,7 @@ export async function renderEmailSettingsView(root) {
       <div class="grid gap-4 lg:grid-cols-2">
         <div class="pp-card space-y-3 p-4">
           <h3 class="text-sm font-semibold">Sunday Digest &amp; Budget Alert Settings</h3>
-          <p class="text-xs text-slate-400">Receive your weekly summary every Sunday at 11:00 PM. Daily budget alerts are sent <strong>immediately</strong> when exceeded; monthly budget alerts send 1 hour after upload.</p>
+          <p class="text-xs text-slate-400">Receive your weekly summary every Sunday at 11:00 PM. Daily budget alerts are sent <strong>immediately</strong> when exceeded; monthly alerts send 1 hour after upload. At most <strong>1 budget alert email per day</strong>.</p>
           <form id="form-email-cfg" class="space-y-3">
             <label class="pp-label">Recipient Email
               <input type="email" name="email_recipient" value="${esc(emailCfg.settings.email_recipient)}" required class="pp-input mt-1">
