@@ -9,7 +9,7 @@ import {
   renderSettingsView,
   renderUpcomingView,
   renderCalendarView
-} from './views-extra.js?v=16';
+} from './views-extra.js?v=18';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
@@ -461,11 +461,17 @@ async function renderDashboardView(root) {
   });
   root.querySelectorAll('[data-dash-pay]').forEach((btn) => {
     btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = '...';
       try {
         const res = await api(`/api/v1/recurring/${btn.dataset.dashPay}/record`, { method: 'POST' });
-        showToast(`Recorded! Next due ${res.nextDueDate}`);
+        showToast(res.completed ? 'Marked paid & added to Transactions!' : `Paid! Next due ${res.nextDueDate}`);
         renderDashboardView(root);
-      } catch (err) { showToast(err.message, true); }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Paid';
+        showToast(err.message, true);
+      }
     });
   });
   root.querySelectorAll('[data-nav]').forEach((el) => {

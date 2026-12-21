@@ -241,7 +241,7 @@ router.post('/recurring', async (req, res, next) => {
         req.body?.type === 'income' ? 'income' : 'expense',
         req.body?.categoryId || null,
         req.body?.paymentMethod || 'PhonePe UPI',
-        ['daily', 'weekly', 'monthly', 'yearly'].includes(req.body?.cadence) ? req.body.cadence : 'monthly',
+        ['once', 'daily', 'weekly', 'monthly', 'yearly'].includes(req.body?.cadence) ? req.body.cadence : 'monthly',
         nextDueDate,
         req.body?.autoCreate ? 1 : 0,
         now,
@@ -277,13 +277,20 @@ router.post('/recurring/:id/record', async (req, res, next) => {
       }
     });
 
-    const nextDue = advanceDueDate(rule.next_due_date, rule.cadence);
+    const isOnce = rule.cadence === 'once';
+    const nextDue = isOnce ? rule.next_due_date : advanceDueDate(rule.next_due_date, rule.cadence);
     await db.run(
-      `UPDATE recurring_rules SET last_matched_date = ?, next_due_date = ?, updated_at = ? WHERE id = ?`,
-      [rule.next_due_date, nextDue, new Date().toISOString(), rule.id]
+      `UPDATE recurring_rules SET last_matched_date = ?, next_due_date = ?, is_active = ?, updated_at = ? WHERE id = ?`,
+      [rule.next_due_date, nextDue, isOnce ? 0 : 1, new Date().toISOString(), rule.id]
     );
 
-    res.json({ ok: true, transaction: txRes.transaction, nextDueDate: nextDue });
+    res.json({
+      ok: true,
+      completed: isOnce,
+      lastPaidDate: rule.next_due_date,
+      transaction: txRes.transaction,
+      nextDueDate: isOnce ? null : nextDue
+    });
   } catch (err) {
     next(err);
   }

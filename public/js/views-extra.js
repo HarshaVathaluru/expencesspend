@@ -1074,14 +1074,15 @@ function dueBadge(days) {
 export async function renderUpcomingView(root) {
   root.innerHTML = `<div class="space-y-4"><div class="grid grid-cols-3 gap-3">${'<div class="skeleton h-20"></div>'.repeat(3)}</div><div class="skeleton h-56"></div></div>`;
   const data = await api('/api/v1/recurring');
-  const rules = data.recurring || [];
+  const allRules = data.recurring || [];
+  const activeRules = allRules.filter((r) => Number(r.is_active) !== 0);
+  const completedRules = allRules.filter((r) => Number(r.is_active) === 0);
   const today = getTodayInUserTz();
 
   let overdueCount = 0;
   let due7Paise = 0;
   let monthlyTotalPaise = 0;
-  for (const r of rules) {
-    if (!r.is_active) continue;
+  for (const r of activeRules) {
     const days = diffDaysFromToday(r.next_due_date, today);
     const amt = Number(r.amount_paise) || 0;
     if (r.type === 'expense') {
@@ -1130,6 +1131,7 @@ export async function renderUpcomingView(root) {
           </label>
           <label class="pp-label">Frequency
             <select name="cadence" class="pp-input">
+              <option value="once">Once (One-time)</option>
               <option value="monthly" selected>Monthly</option>
               <option value="weekly">Weekly</option>
               <option value="yearly">Yearly</option>
@@ -1153,33 +1155,35 @@ export async function renderUpcomingView(root) {
             </select>
           </label>
           <div class="flex items-end">
-            <button type="submit" class="pp-btn-primary w-full">Add Recurring</button>
+            <button type="submit" class="pp-btn-primary w-full">Add Upcoming</button>
           </div>
         </form>
       </div>
 
       <div class="pp-card p-0 overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <h3 class="text-sm font-semibold">Scheduled Upcoming Transactions (${rules.length})</h3>
+          <h3 class="text-sm font-semibold">Upcoming Bills &amp; Payments (${activeRules.length})</h3>
         </div>
-        ${rules.length === 0 ? `
+        ${activeRules.length === 0 ? `
           <div class="py-10 px-4 text-center space-y-1">
-            <div class="text-sm font-medium">No upcoming bills yet</div>
-            <div class="text-xs text-slate-400">Add rent, EMIs, subscriptions, or salary above to track due dates and get email reminders.</div>
+            <div class="text-sm font-medium">No pending upcoming bills</div>
+            <div class="text-xs text-slate-400">Add a one-time payment or recurring bill above to track due dates and get email reminders.</div>
           </div>
         ` : `
           <div class="divide-y divide-slate-200 dark:divide-slate-800">
-            ${rules.map((r) => {
+            ${activeRules.map((r) => {
               const days = diffDaysFromToday(r.next_due_date, today);
               const badge = dueBadge(days);
               const isInc = r.type === 'income';
+              const isOnce = r.cadence === 'once';
               return `
                 <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-500/5 transition-colors">
                   <div class="min-w-0 space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="text-sm font-semibold">${esc(r.title)}</span>
                       <span class="pp-pill ${badge.cls}">${badge.label}</span>
-                      <span class="pp-pill pp-pill-neutral capitalize">${esc(r.cadence)}</span>
+                      <span class="pp-pill pp-pill-neutral capitalize">${isOnce ? 'Once' : esc(r.cadence)}</span>
+                      ${r.last_matched_date ? `<span class="pp-pill pp-pill-verified">Last paid ${esc(r.last_matched_date)}</span>` : ''}
                     </div>
                     <div class="text-[11px] text-slate-400 flex flex-wrap gap-x-2 gap-y-0.5">
                       <span class="pp-num">Due ${esc(r.next_due_date)}</span>
@@ -1200,6 +1204,39 @@ export async function renderUpcomingView(root) {
           </div>
         `}
       </div>
+
+      ${completedRules.length ? `
+        <div class="pp-card p-0 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="text-sm font-semibold">Paid / Completed (${completedRules.length})</h3>
+          </div>
+          <div class="divide-y divide-slate-200 dark:divide-slate-800">
+            ${completedRules.map((r) => {
+              const isInc = r.type === 'income';
+              return `
+                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 opacity-80">
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-medium line-through text-slate-500 dark:text-slate-400">${esc(r.title)}</span>
+                      <span class="pp-pill pp-pill-verified">&#10003; ${isInc ? 'Received' : 'Paid'}</span>
+                      <span class="pp-pill pp-pill-neutral capitalize">${r.cadence === 'once' ? 'Once' : esc(r.cadence)}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 flex flex-wrap gap-x-2">
+                      <span class="pp-num">${isInc ? 'Received' : 'Paid'} ${esc(r.last_matched_date || r.next_due_date)}</span>
+                      <span>·</span>
+                      <span>${esc(r.category_name || 'Uncategorized')}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                    <strong class="pp-num text-sm font-medium text-slate-500">${isInc ? '+' : ''}${fmtINR(r.amount_paise)}</strong>
+                    <button type="button" class="pp-btn-ghost pp-btn-sm px-2.5 text-rose-500" data-rec-del="${r.id}" aria-label="Delete">&times;</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
     </div>
   `;
 
@@ -1227,11 +1264,17 @@ export async function renderUpcomingView(root) {
 
   root.querySelectorAll('[data-rec-pay]').forEach((b) => {
     b.addEventListener('click', async () => {
+      b.disabled = true;
+      b.textContent = 'Saving...';
       try {
         const res = await api(`/api/v1/recurring/${b.dataset.recPay}/record`, { method: 'POST' });
-        showToast(`Recorded! Next due ${res.nextDueDate}`);
+        showToast(res.completed ? 'Marked paid & added to Transactions!' : `Paid! Next due ${res.nextDueDate}`);
         renderUpcomingView(root);
-      } catch (err) { showToast(err.message, true); }
+      } catch (err) {
+        b.disabled = false;
+        b.textContent = 'Mark Paid';
+        showToast(err.message, true);
+      }
     });
   });
 
