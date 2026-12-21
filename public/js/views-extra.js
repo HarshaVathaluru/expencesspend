@@ -475,10 +475,10 @@ export async function renderBudgetsView(root) {
               <h3 class="text-sm font-semibold">Monthly Budget (${esc(data.monthKey)})</h3>
               <div class="text-[11px] text-slate-400">Independent monthly spending limit</div>
             </div>
-            <strong class="text-xs sm:text-sm">${overall > 0 ? `${fmtINR(data.netSpentPaise)} / ${fmtINR(overall)} (${pct}%)` : 'Not set'}</strong>
+            <strong class="pp-num text-xs sm:text-sm">${overall > 0 ? `${fmtINR(data.netSpentPaise)} / ${fmtINR(overall)} (${pct}%)` : 'Not set'}</strong>
           </div>
-          <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-500/20">
-            <div class="h-full rounded-full transition-all duration-300 ${pct >= 95 ? 'bg-rose-400' : pct >= 75 ? 'bg-amber-400' : 'bg-emerald-400'}" style="width:${pct}%"></div>
+          <div class="pp-progress-track">
+            <div class="h-full rounded-full transition-all duration-300 ${pct >= 100 ? 'bg-rose-500' : pct >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${pct}%"></div>
           </div>
         </div>
 
@@ -486,12 +486,12 @@ export async function renderBudgetsView(root) {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-semibold">Daily Budget (${esc(data.todayDate || getTodayInUserTz())})</h3>
-              <div class="text-[11px] text-slate-400">Separate daily limit (triggers alert if exceeded)</div>
+              <div class="text-[11px] text-slate-400">Sends email immediately if exceeded</div>
             </div>
-            <strong class="text-xs sm:text-sm">${daily > 0 ? `${fmtINR(todaySpent)} / ${fmtINR(daily)} (${dailyPct}%)` : 'Not set'}</strong>
+            <strong class="pp-num text-xs sm:text-sm">${daily > 0 ? `${fmtINR(todaySpent)} / ${fmtINR(daily)} (${dailyPct}%)` : 'Not set'}</strong>
           </div>
-          <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-500/20">
-            <div class="h-full rounded-full transition-all duration-300 ${dailyPct >= 95 ? 'bg-rose-400' : dailyPct >= 75 ? 'bg-amber-400' : 'bg-emerald-400'}" style="width:${dailyPct}%"></div>
+          <div class="pp-progress-track">
+            <div class="h-full rounded-full transition-all duration-300 ${dailyPct >= 100 ? 'bg-rose-500' : dailyPct >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${dailyPct}%"></div>
           </div>
         </div>
       </div>
@@ -662,10 +662,10 @@ export async function renderReportsView(root) {
         <label class="pp-label">Start Date <input type="date" id="rep-start" value="${start}" class="pp-input mt-1"></label>
         <label class="pp-label">End Date <input type="date" id="rep-end" value="${end}" class="pp-input mt-1"></label>
       </div>
-      <div class="flex flex-wrap gap-2">
-        <a class="pp-btn pp-btn-primary pp-btn-sm" id="btn-dl-csv" href="/api/v1/reports/export/csv?startDate=${start}&endDate=${end}">Download CSV Statement</a>
-        <a class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-dl-pdf" href="/api/v1/reports/export/pdf?startDate=${start}&endDate=${end}">Download PDF Statement</a>
-        <a class="pp-btn pp-btn-ghost pp-btn-sm" href="/api/v1/reports/export/json">Export Full Account JSON</a>
+      <div class="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+        <a class="pp-btn pp-btn-primary pp-btn-sm" id="btn-dl-csv" href="/api/v1/reports/export/csv?startDate=${start}&endDate=${end}">Download CSV</a>
+        <a class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-dl-pdf" href="/api/v1/reports/export/pdf?startDate=${start}&endDate=${end}">Download PDF</a>
+        <a class="pp-btn pp-btn-ghost pp-btn-sm" href="/api/v1/reports/export/json">Export JSON</a>
       </div>
     </div>
   `;
@@ -697,8 +697,8 @@ export async function renderEmailSettingsView(root) {
 
       <div class="grid gap-4 lg:grid-cols-2">
         <div class="pp-card space-y-3 p-4">
-          <h3 class="text-sm font-semibold">Sunday Night Expenses &amp; Budget Alert Settings</h3>
-          <p class="text-xs text-slate-400">Receive your weekly expenses digest every Sunday night at 11:00 PM, plus a budget alert 1 hour after uploading a bill that crosses your daily budget.</p>
+          <h3 class="text-sm font-semibold">Sunday Digest &amp; Budget Alert Settings</h3>
+          <p class="text-xs text-slate-400">Receive your weekly summary every Sunday at 11:00 PM. Daily budget alerts are sent <strong>immediately</strong> when exceeded; monthly budget alerts send 1 hour after upload.</p>
           <form id="form-email-cfg" class="space-y-3">
             <label class="pp-label">Recipient Email
               <input type="email" name="email_recipient" value="${esc(emailCfg.settings.email_recipient)}" required class="pp-input mt-1">
@@ -737,32 +737,48 @@ export async function renderEmailSettingsView(root) {
 
         <div class="pp-card space-y-3 p-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold">Live Email Template Preview</h3>
+            <h3 class="text-sm font-semibold">Email Preview</h3>
             <div class="flex gap-1.5">
               <button type="button" class="pp-btn pp-btn-primary pp-btn-sm" id="btn-prev-digest">Sunday Digest</button>
-              <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-prev-alert">Budget Alert (1 hr)</button>
+              <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-prev-alert">Daily Alert (Instant)</button>
             </div>
           </div>
-          <iframe id="email-preview-frame" title="PaisaPilot Email Preview" srcdoc="${esc(preview.html)}" class="h-[380px] w-full rounded-2xl border border-white/40 dark:border-white/15 bg-white/95 shadow-inner"></iframe>
+          <iframe id="email-preview-frame" title="PaisaPilot Email Preview" srcdoc="${esc(preview.html)}" class="h-[360px] sm:h-[420px] w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white"></iframe>
         </div>
       </div>
 
-      <div class="pp-card space-y-3 p-4">
-        <h3 class="text-sm font-semibold">Delivery Logs</h3>
-        <div class="overflow-x-auto">
+      <div class="pp-card p-0 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+          <h3 class="text-sm font-semibold">Delivery Logs</h3>
+        </div>
+        <!-- Mobile card list -->
+        <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800 px-4">
+          ${emailCfg.logs.length === 0 ? `<div class="py-4 text-xs text-slate-400">No email dispatches recorded yet.</div>` : emailCfg.logs.map((l) => `
+            <div class="py-3 space-y-1 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="font-medium truncate">${esc(l.report_type.replace(/_/g, ' '))}</strong>
+                <span class="pp-pill ${pillClass(l.status)} shrink-0">${esc(l.status)}</span>
+              </div>
+              <div class="pp-num text-[11px] text-slate-400">${esc(l.created_at.slice(0, 19).replace('T', ' '))} · ${esc(l.recipient_email)}</div>
+              ${l.failure_reason ? `<div class="text-[11px] text-rose-600 dark:text-rose-400 break-words">${esc(l.failure_reason)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+        <!-- Desktop table -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-left text-xs">
-            <thead class="border-b border-slate-500/20 text-[11px] uppercase tracking-wide text-slate-400">
-              <tr><th class="py-2 pr-3">Time</th><th class="py-2 pr-3">Type</th><th class="py-2 pr-3">Recipient</th><th class="py-2 pr-3">Status</th><th class="py-2 pr-3">Retries</th><th class="py-2">Details</th></tr>
+            <thead class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              <tr><th class="py-2.5 pl-4 pr-3">Time</th><th class="py-2.5 pr-3">Type</th><th class="py-2.5 pr-3">Recipient</th><th class="py-2.5 pr-3">Status</th><th class="py-2.5 pr-3">Retries</th><th class="py-2.5 pr-4">Details</th></tr>
             </thead>
-            <tbody class="divide-y divide-slate-500/15">
-              ${emailCfg.logs.length === 0 ? `<tr><td colspan="6" class="py-3 text-slate-400">No email dispatches recorded yet.</td></tr>` : emailCfg.logs.map((l) => `
+            <tbody class="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+              ${emailCfg.logs.length === 0 ? `<tr><td colspan="6" class="py-4 pl-4 text-slate-400">No email dispatches recorded yet.</td></tr>` : emailCfg.logs.map((l) => `
                 <tr>
-                  <td class="py-2 pr-3 text-slate-400">${esc(l.created_at.slice(0, 19).replace('T', ' '))}</td>
-                  <td class="py-2 pr-3">${esc(l.report_type)}</td>
-                  <td class="py-2 pr-3">${esc(l.recipient_email)}</td>
-                  <td class="py-2 pr-3"><span class="pp-pill ${pillClass(l.status)}">${esc(l.status)}</span></td>
-                  <td class="py-2 pr-3">${l.retry_count}</td>
-                  <td class="py-2 text-slate-400">${esc(l.failure_reason || l.provider_message_id || 'OK')}</td>
+                  <td class="py-2.5 pl-4 pr-3 pp-num text-slate-400 whitespace-nowrap">${esc(l.created_at.slice(0, 19).replace('T', ' '))}</td>
+                  <td class="py-2.5 pr-3 whitespace-nowrap">${esc(l.report_type)}</td>
+                  <td class="py-2.5 pr-3">${esc(l.recipient_email)}</td>
+                  <td class="py-2.5 pr-3"><span class="pp-pill ${pillClass(l.status)}">${esc(l.status)}</span></td>
+                  <td class="py-2.5 pr-3 pp-num">${l.retry_count}</td>
+                  <td class="py-2.5 pr-4 text-slate-400">${esc(l.failure_reason || l.provider_message_id || 'OK')}</td>
                 </tr>
               `).join('')}
             </tbody>

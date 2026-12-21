@@ -7,17 +7,17 @@ import {
   renderReportsView,
   renderEmailSettingsView,
   renderSettingsView
-} from './views-extra.js?v=13';
+} from './views-extra.js?v=14';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
   transactions: 'Transactions',
-  import: 'Import Statements & Payment Scan',
-  budgets: 'Budgets & Category Limits',
+  import: 'Import & Scan',
+  budgets: 'Budgets',
   goals: 'Savings Goals',
   reports: 'Reports & Exports',
-  'email-settings': 'Sunday & Budget Alert Emails',
-  settings: 'Settings, Privacy & Security'
+  'email-settings': 'Email Alerts',
+  settings: 'Settings'
 };
 
 function txStatusPill(status) {
@@ -46,7 +46,7 @@ function applyThemeAndMotion() {
   const btn3d = document.getElementById('btn-toggle-3d');
   if (btn3d) btn3d.textContent = state.settings.enable_3d && !state.settings.reduced_motion ? '3D: On' : '3D: Off';
   const btnTheme = document.getElementById('btn-toggle-theme');
-  if (btnTheme) btnTheme.textContent = isLight ? 'Theme: Light' : 'Theme: Dark';
+  if (btnTheme) btnTheme.textContent = isLight ? 'Dark' : 'Light';
   const tzEl = document.getElementById('sidebar-tz');
   if (tzEl) tzEl.textContent = `${state.settings.timezone || 'Asia/Kolkata'} · ${state.settings.currency || 'INR'}`;
 }
@@ -76,47 +76,72 @@ function getDateFilterParams() {
 
 function renderDailyTrendSvg(dailyTrend) {
   if (!dailyTrend || dailyTrend.length === 0) {
-    return `<div class="flex flex-col items-center justify-center gap-2 py-6 text-center"><img src="/images/empty-transactions.svg" alt="" width="110"><div class="text-xs text-slate-400">No daily expense points in this range.</div></div>`;
+    return `<div class="flex flex-col items-center justify-center gap-2 py-8 text-center">
+      <div class="text-xs font-medium text-slate-400">No expenses recorded in this period.</div>
+    </div>`;
   }
   const w = 520;
-  const h = 160;
-  const pad = 20;
-  const maxP = Math.max(...dailyTrend.map((d) => d.totalPaise), 100);
-  const pts = dailyTrend.map((d, i) => {
-    const x = pad + (dailyTrend.length === 1 ? (w - pad * 2) / 2 : (i / (dailyTrend.length - 1)) * (w - pad * 2));
-    const y = h - pad - (d.totalPaise / maxP) * (h - pad * 2);
-    return { x, y, d };
-  });
-  const pathD = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  const areaD = `${pathD} L ${pts[pts.length - 1].x.toFixed(1)} ${h - pad} L ${pts[0].x.toFixed(1)} ${h - pad} Z`;
+  const h = 176;
+  const padL = 56;
+  const padR = 14;
+  const padT = 14;
+  const padB = 28;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+  const maxP = Math.max(...dailyTrend.map((d) => Number(d.totalPaise) || 0), 100);
+  const niceMax = Math.ceil(maxP / 10000) * 10000 || maxP;
+  const midVal = Math.round(niceMax / 2);
+  const fmtCompact = (p) => {
+    const r = Math.round(p / 100);
+    if (r >= 100000) return `₹${(r / 100000).toFixed(1)}L`;
+    if (r >= 1000) return `₹${(r / 1000).toFixed(r % 1000 === 0 ? 0 : 1)}k`;
+    return `₹${r}`;
+  };
+
+  const count = dailyTrend.length;
+  const slotW = plotW / count;
+  const barW = Math.min(44, Math.max(8, slotW * (count === 1 ? 0.14 : 0.62)));
+
+  const gridLines = [0, 0.5, 1].map((frac) => {
+    const y = padT + plotH * (1 - frac);
+    const val = frac === 1 ? niceMax : frac === 0.5 ? midVal : 0;
+    return `
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.10" ${frac > 0 ? 'stroke-dasharray="3 3"' : ''}/>
+      <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#8b94a5" font-size="10" style="font-variant-numeric:tabular-nums">${fmtCompact(val)}</text>
+    `;
+  }).join('');
+
+  const bars = dailyTrend.map((d, i) => {
+    const val = Number(d.totalPaise) || 0;
+    const bh = Math.max(val > 0 ? 4 : 0, (val / niceMax) * plotH);
+    const x = padL + i * slotW + (slotW - barW) / 2;
+    const y = padT + plotH - bh;
+    const shortDate = String(d.date || '').slice(5);
+    const showLabel = count <= 10 || i === 0 || i === count - 1 || i === Math.floor(count / 2);
+    return `
+      <g>
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="#0f766e" fill-opacity="0.88">
+          <title>${esc(d.date)}: ${fmtINR(val)}</title>
+        </rect>
+        ${showLabel ? `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 8}" text-anchor="middle" fill="#8b94a5" font-size="10" style="font-variant-numeric:tabular-nums">${esc(shortDate)}</text>` : ''}
+      </g>
+    `;
+  }).join('');
 
   return `
-    <svg viewBox="0 0 ${w} ${h}" class="h-40 w-full overflow-visible" role="img" aria-label="Daily spending trend chart">
-      <defs>
-        <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#10B981" stop-opacity="0.28"/>
-          <stop offset="100%" stop-color="#10B981" stop-opacity="0.0"/>
-        </linearGradient>
-      </defs>
-      <path d="${areaD}" fill="url(#trendGrad)"/>
-      <path d="${pathD}" fill="none" stroke="#10B981" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
-      ${pts.map((p) => `
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.75" fill="#10B981">
-          <title>${p.d.date}: ${fmtINR(p.d.totalPaise)}</title>
-        </circle>
-      `).join('')}
-      <text x="${pad}" y="${h - 4}" fill="#94A3B8" font-size="10">${dailyTrend[0].date}</text>
-      <text x="${w - pad}" y="${h - 4}" text-anchor="end" fill="#94A3B8" font-size="10">${dailyTrend[dailyTrend.length - 1].date}</text>
+    <svg viewBox="0 0 ${w} ${h}" class="h-44 w-full" role="img" aria-label="Daily spending bar chart">
+      ${gridLines}
+      ${bars}
     </svg>
   `;
 }
 
-// --- DASHBOARD VIEW (Strictly Required Sections) ---
+// --- DASHBOARD VIEW ---
 async function renderDashboardView(root) {
   root.innerHTML = `
     <div class="space-y-4">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">${'<div class="skeleton h-24"></div>'.repeat(4)}</div>
-      <div class="skeleton h-72"></div>
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">${'<div class="skeleton h-24"></div>'.repeat(4)}</div>
+      <div class="skeleton h-64"></div>
     </div>
   `;
   const range = getDateFilterParams();
@@ -124,10 +149,26 @@ async function renderDashboardView(root) {
 
   const { summary } = await api(`/api/v1/dashboard/summary?startDate=${range.startDate}&endDate=${range.endDate}&monthKey=${range.monthKey}`);
 
-  const budgetRemain = summary.overallBudgetPaise > 0 ? summary.budgetRemainingPaise : null;
-  const maxCmp = Math.max(summary.prevMonthSpentPaise, summary.netSpentPaise, 100);
-  const prevW = Math.round((summary.prevMonthSpentPaise / maxCmp) * 100);
-  const curW = Math.round((summary.netSpentPaise / maxCmp) * 100);
+  // Use full active-month spent for Monthly Budget & Month-over-Month (never resets when switching to Today/This Week)
+  const monthSpent = Number(summary.monthNetSpentPaise ?? summary.netSpentPaise ?? 0);
+  const overallLimit = Number(summary.overallBudgetPaise || 0);
+  const budgetRemain = overallLimit > 0 ? overallLimit - monthSpent : null;
+  const budgetPct = overallLimit > 0 ? Math.min(100, Math.max(0, Math.round((monthSpent / overallLimit) * 100))) : 0;
+  const dailyLimit = Number(summary.dailyBudgetPaise || 0);
+  const todaySpent = Number(summary.todaySpentPaise || 0);
+  const dailyPct = dailyLimit > 0 ? Math.min(100, Math.max(0, Math.round((todaySpent / dailyLimit) * 100))) : 0;
+
+  const maxCmp = Math.max(Number(summary.prevMonthSpentPaise || 0), monthSpent, 100);
+  const prevW = Math.round((Number(summary.prevMonthSpentPaise || 0) / maxCmp) * 100);
+  const curW = Math.round((monthSpent / maxCmp) * 100);
+  const periodLabel = {
+    today: 'Today',
+    yesterday: 'Yesterday',
+    this_week: 'Last 7 Days',
+    this_month: 'This Month',
+    last_month: 'Last Month',
+    custom: 'Selected Period'
+  }[state.datePreset] || 'Period';
 
   const dismissedFailKey = (() => {
     try { return localStorage.getItem('pp_dismissed_email_fail') || ''; } catch { return ''; }
@@ -139,124 +180,155 @@ async function renderDashboardView(root) {
   root.innerHTML = `
     <div class="space-y-4">
       ${emailFail ? `
-        <div class="pp-alert-danger flex flex-wrap items-center justify-between gap-2" id="email-fail-banner">
+        <div class="pp-alert-danger flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" id="email-fail-banner">
           <span class="min-w-0"><strong>Last Email Failed:</strong> ${esc(emailFail.failure_reason || 'Brevo did not accept the last digest.')}</span>
           <div class="flex items-center gap-2 shrink-0">
-            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="email-settings">Send Test / Settings</button>
-            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-dismiss-email-fail" aria-label="Dismiss">&times;</button>
+            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="email-settings">Send Test</button>
+            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm px-2.5" id="btn-dismiss-email-fail" aria-label="Dismiss">&times;</button>
           </div>
         </div>
       ` : ''}
       ${summary.demoCount > 0 ? `
         <div class="pp-alert-info flex flex-wrap items-center justify-between gap-2">
-          <span><strong class="text-sky-600 dark:text-sky-400">Demo Mode:</strong> Showing ${summary.demoCount} sample transaction(s).</span>
-          <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-dash-clear-demo">Remove Demo Data</button>
+          <span><strong>Sample data active:</strong> Showing ${summary.demoCount} demo transaction(s).</span>
+          <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-dash-clear-demo">Remove Sample Data</button>
         </div>
       ` : ''}
 
-      <!-- Period Filter Bar -->
-      <div class="pp-card space-y-3 p-3.5 sm:p-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            ${[
-              ['today', 'Today'],
-              ['yesterday', 'Yesterday'],
-              ['this_week', 'This Week'],
-              ['this_month', 'This Month'],
-              ['last_month', 'Last Month'],
-              ['custom', 'Custom']
-            ].map(([k, lbl]) => `<button type="button" class="pp-btn pp-btn-sm shrink-0 whitespace-nowrap ${state.datePreset === k ? 'pp-btn-primary' : 'pp-btn-ghost'}" data-preset="${k}">${lbl}</button>`).join('')}
-          </div>
-          <div class="${state.datePreset === 'custom' ? 'flex' : 'hidden'} flex-wrap items-center gap-2" id="custom-range-box">
+      <!-- Period Selector -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="pp-seg-group overflow-x-auto no-scrollbar max-w-full">
+          ${[
+            ['today', 'Today'],
+            ['yesterday', 'Yesterday'],
+            ['this_week', '7 Days'],
+            ['this_month', 'Month'],
+            ['last_month', 'Last Month'],
+            ['custom', 'Custom']
+          ].map(([k, lbl]) => `<button type="button" class="pp-seg-btn ${state.datePreset === k ? 'active' : ''}" data-preset="${k}">${lbl}</button>`).join('')}
+        </div>
+        <div class="${state.datePreset === 'custom' ? 'flex' : 'hidden'} flex-wrap items-center gap-2" id="custom-range-box">
             <input type="date" id="dash-start" value="${range.startDate}" class="pp-input w-36 text-xs">
             <input type="date" id="dash-end" value="${range.endDate}" class="pp-input w-36 text-xs">
             <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-apply-custom">Apply</button>
           </div>
-        </div>
       </div>
 
       <!-- 4 Core KPIs -->
       <div class="pp-stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
-          <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Spent Today</div>
-          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight truncate" id="kpi-today">₹0.00</div>
-          <div class="pp-num mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">${summary.dailyBudgetPaise > 0 ? `${summary.dailyBudgetUsedPercent}% of ${fmtINR(summary.dailyBudgetPaise)} daily` : `${esc(summary.todayDate)} · 7d: ${fmtINR(summary.weekSpentPaise)}`}</div>
+        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4 flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-medium text-slate-400">Spent Today</div>
+            <div class="pp-num mt-1 text-lg sm:text-[22px] font-semibold tracking-tight truncate" id="kpi-today">₹0.00</div>
+          </div>
+          ${dailyLimit > 0 ? `
+            <div class="space-y-1">
+              <div class="pp-progress-track h-1.5"><div class="h-full rounded-full ${dailyPct >= 100 ? 'bg-rose-500' : dailyPct >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${dailyPct}%"></div></div>
+              <div class="pp-num text-[11px] text-slate-400 truncate">${summary.dailyBudgetUsedPercent}% of ${fmtINR(dailyLimit)} limit</div>
+            </div>
+          ` : `<div class="pp-num text-[11px] text-slate-400 truncate">${esc(summary.todayDate)} · 7d: ${fmtINR(summary.weekSpentPaise)}</div>`}
         </div>
-        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
-          <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Period Net Spent</div>
-          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight truncate" id="kpi-month">₹0.00</div>
-          <div class="pp-num mt-0.5 text-[11px] truncate ${summary.deltaPaise > 0 ? 'text-rose-500 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">${summary.deltaPaise >= 0 ? '+' : ''}${fmtINR(summary.deltaPaise)} (${summary.deltaPercent}%)</div>
+
+        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4 flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-medium text-slate-400">${esc(periodLabel)} Spent</div>
+            <div class="pp-num mt-1 text-lg sm:text-[22px] font-semibold tracking-tight truncate" id="kpi-month">₹0.00</div>
+          </div>
+          <div class="pp-num text-[11px] text-slate-400 truncate">${summary.transactionCount} entries · ${esc(range.startDate.slice(5))}–${esc(range.endDate.slice(5))}</div>
         </div>
-        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
-          <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Income</div>
-          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 truncate" id="kpi-income">₹0.00</div>
-          <div class="pp-num mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">Net flow: ${fmtINR(summary.netCashFlowPaise)}</div>
+
+        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4 flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-medium text-slate-400">Income</div>
+            <div class="pp-num mt-1 text-lg sm:text-[22px] font-semibold tracking-tight text-emerald-700 dark:text-emerald-400 truncate" id="kpi-income">₹0.00</div>
+          </div>
+          <div class="pp-num text-[11px] text-slate-400 truncate">Net flow: ${fmtINR(summary.netCashFlowPaise)}</div>
         </div>
-        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
-          <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Budget Remaining</div>
-          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight truncate ${budgetRemain !== null && budgetRemain < 0 ? 'text-rose-500 dark:text-rose-400' : ''}" id="kpi-budget">${budgetRemain !== null ? '₹0.00' : 'Not set'}</div>
-          <div class="pp-num mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">${summary.overallBudgetPaise > 0 ? `${summary.budgetUsedPercent}% of ${fmtINR(summary.overallBudgetPaise)}` : '<button type="button" class="text-teal-700 dark:text-emerald-400 hover:underline" data-nav="budgets">Set monthly budget</button>'}</div>
+
+        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4 flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-medium text-slate-400">Monthly Budget Left</div>
+            <div class="pp-num mt-1 text-lg sm:text-[22px] font-semibold tracking-tight truncate ${budgetRemain !== null && budgetRemain < 0 ? 'text-rose-600 dark:text-rose-400' : ''}" id="kpi-budget">${budgetRemain !== null ? '₹0.00' : 'Not set'}</div>
+          </div>
+          ${overallLimit > 0 ? `
+            <div class="space-y-1">
+              <div class="pp-progress-track h-1.5"><div class="h-full rounded-full ${budgetPct >= 100 ? 'bg-rose-500' : budgetPct >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${budgetPct}%"></div></div>
+              <div class="pp-num text-[11px] text-slate-400 truncate">${summary.budgetUsedPercent}% of ${fmtINR(overallLimit)} (${esc(summary.monthKey)})</div>
+            </div>
+          ` : `<button type="button" class="text-left text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline" data-nav="budgets">Set monthly budget →</button>`}
         </div>
       </div>
 
       <!-- Trend & Monthly Comparison -->
       <div class="grid gap-4 lg:grid-cols-2">
-        <div class="pp-card space-y-2 p-4">
+        <div class="pp-card space-y-2 p-4 sm:p-5">
           <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold">Daily Spending Trend</h3>
-            <span class="text-[11px] text-slate-400">${esc(range.startDate)} &rarr; ${esc(range.endDate)}</span>
+            <h3 class="text-sm font-semibold tracking-tight">Spending Trend</h3>
+            <span class="pp-num text-[11px] text-slate-400">${esc(range.startDate)} → ${esc(range.endDate)}</span>
           </div>
           ${renderDailyTrendSvg(summary.dailyTrend)}
         </div>
 
-        <div class="pp-card space-y-3 p-4">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold">Month-over-Month &amp; Cash Flow</h3>
-            <span class="text-[11px] text-slate-400">${summary.transactionCount} transactions</span>
+        <div class="pp-card space-y-4 p-4 sm:p-5 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold tracking-tight">Month-over-Month</h3>
+              <span class="pp-num text-[11px] font-medium ${summary.deltaPaise > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${summary.deltaPaise >= 0 ? '+' : ''}${fmtINR(summary.deltaPaise)}</span>
+            </div>
+            <div class="space-y-2.5">
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs"><span class="text-slate-400">${esc(summary.prevMonthKey)}</span><strong class="pp-num font-medium">${fmtINR(summary.prevMonthSpentPaise)}</strong></div>
+                <div class="pp-progress-track"><div class="h-full rounded-full bg-slate-400/60" style="width:${prevW}%"></div></div>
+              </div>
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs"><span class="font-medium">${esc(summary.monthKey)} (full month)</span><strong class="pp-num font-semibold">${fmtINR(monthSpent)}</strong></div>
+                <div class="pp-progress-track"><div class="h-full rounded-full bg-teal-600 dark:bg-teal-400" style="width:${curW}%"></div></div>
+              </div>
+            </div>
           </div>
-          <div class="space-y-2">
-            <div class="flex justify-between text-xs"><span class="text-slate-400">${esc(summary.prevMonthKey)} (Previous)</span><strong>${fmtINR(summary.prevMonthSpentPaise)}</strong></div>
-            <div class="h-2 w-full overflow-hidden rounded-full bg-slate-500/20"><div class="h-full rounded-full bg-slate-500" style="width:${prevW}%"></div></div>
-            <div class="flex justify-between pt-1 text-xs"><span class="text-slate-400">${esc(summary.monthKey)} (Current)</span><strong>${fmtINR(summary.netSpentPaise)}</strong></div>
-            <div class="h-2 w-full overflow-hidden rounded-full bg-slate-500/20"><div class="h-full rounded-full bg-teal-600 dark:bg-emerald-400" style="width:${curW}%"></div></div>
-          </div>
-          <div class="grid grid-cols-3 gap-2 border-t border-slate-500/15 pt-2.5 text-center text-xs">
-            <div><div class="text-slate-400">Income</div><strong class="text-emerald-400">${fmtINR(summary.incomePaise)}</strong></div>
-            <div><div class="text-slate-400">Spent</div><strong class="text-rose-400">${fmtINR(summary.netSpentPaise)}</strong></div>
-            <div><div class="text-slate-400">Balance</div><strong class="text-sky-400">${fmtINR(summary.netCashFlowPaise)}</strong></div>
+          <div class="grid grid-cols-3 gap-2 border-t border-slate-200 dark:border-slate-800 pt-3 text-center text-xs">
+            <div><div class="text-[11px] text-slate-400">Period In</div><strong class="pp-num text-emerald-700 dark:text-emerald-400">${fmtINR(summary.incomePaise)}</strong></div>
+            <div><div class="text-[11px] text-slate-400">Period Out</div><strong class="pp-num">${fmtINR(summary.netSpentPaise)}</strong></div>
+            <div><div class="text-[11px] text-slate-400">Net Flow</div><strong class="pp-num ${summary.netCashFlowPaise >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${fmtINR(summary.netCashFlowPaise)}</strong></div>
           </div>
         </div>
       </div>
 
       <!-- Top Merchants & Payment Methods -->
       <div class="grid gap-4 lg:grid-cols-2">
-        <div class="pp-card space-y-3 p-4">
+        <div class="pp-card space-y-3 p-4 sm:p-5">
           <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold">Top Merchants</h3>
-            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="transactions">View Ledger</button>
+            <h3 class="text-sm font-semibold tracking-tight">Top Merchants</h3>
+            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="transactions">View all</button>
           </div>
           ${summary.topMerchants.length === 0 ? `
-            <div class="text-xs text-slate-400">Add expenses to see your top merchants.</div>
+            <div class="py-3 text-xs text-slate-400">Add expenses to see your top merchants.</div>
           ` : `
-            <div class="space-y-2 text-xs">
+            <div class="divide-y divide-slate-200/80 dark:divide-slate-800/80 text-xs">
               ${summary.topMerchants.slice(0, 5).map((m) => `
-                <div class="flex justify-between"><span>${esc(m.merchant)} <span class="text-slate-400">(${m.count}x)</span></span><strong>${fmtINR(m.totalPaise)}</strong></div>
+                <div class="flex items-center justify-between gap-2 py-2.5">
+                  <span class="min-w-0 truncate font-medium">${esc(m.merchant)} <span class="text-slate-400 font-normal">· ${m.count}x</span></span>
+                  <strong class="pp-num shrink-0 font-semibold">${fmtINR(m.totalPaise)}</strong>
+                </div>
               `).join('')}
             </div>
           `}
         </div>
 
-        <div class="pp-card space-y-3 p-4">
+        <div class="pp-card space-y-3 p-4 sm:p-5">
           <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold">Payment Methods</h3>
+            <h3 class="text-sm font-semibold tracking-tight">Payment Methods</h3>
             <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="reports">Export</button>
           </div>
           ${summary.paymentMethods.length === 0 ? `
-            <div class="text-xs text-slate-400">No payments recorded in this period.</div>
+            <div class="py-3 text-xs text-slate-400">No payments recorded in this period.</div>
           ` : `
-            <div class="space-y-2 text-xs">
+            <div class="divide-y divide-slate-200/80 dark:divide-slate-800/80 text-xs">
               ${summary.paymentMethods.map((pm) => `
-                <div class="flex justify-between"><span>${esc(pm.method)}</span><strong>${fmtINR(pm.totalPaise)}</strong></div>
+                <div class="flex items-center justify-between gap-2 py-2.5">
+                  <span class="min-w-0 truncate font-medium">${esc(pm.method)}</span>
+                  <strong class="pp-num shrink-0 font-semibold">${fmtINR(pm.totalPaise)}</strong>
+                </div>
               `).join('')}
             </div>
           `}
@@ -311,74 +383,109 @@ async function renderTransactionsView(root) {
 
     root.innerHTML = `
       <div class="space-y-4">
-        <div class="pp-card flex flex-wrap items-center gap-2 p-3">
-          <input type="search" id="tx-f-q" value="${esc(filters.q)}" placeholder="Search merchant, notes, tags..." class="pp-input min-w-[180px] flex-1 text-xs">
-          <select id="tx-f-type" class="pp-input w-32 text-xs">
-            <option value="">All Types</option>
-            ${['expense', 'income', 'transfer', 'refund'].map((t) => `<option value="${t}" ${filters.type === t ? 'selected' : ''}>${t}</option>`).join('')}
-          </select>
-          <select id="tx-f-cat" class="pp-input w-40 text-xs">
-            <option value="">All Categories</option>
-            ${state.categories.map((c) => `<option value="${c.id}" ${filters.categoryId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
-          </select>
-          <select id="tx-f-pm" class="pp-input w-36 text-xs">
-            <option value="">All Methods</option>
-            ${['PhonePe UPI', 'Other UPI', 'Debit Card', 'Credit Card', 'Cash', 'Bank Transfer', 'Wallet', 'Other'].map((m) => `<option value="${m}" ${filters.paymentMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
-          </select>
-          <button type="button" class="pp-btn pp-btn-primary pp-btn-sm" id="tx-f-apply">Filter</button>
-          <a class="pp-btn pp-btn-ghost pp-btn-sm" href="/api/v1/reports/export/csv?startDate=2000-01-01&endDate=2099-12-31">Export CSV</a>
+        <div class="pp-card p-3 sm:p-3.5 space-y-2.5">
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <input type="search" id="tx-f-q" value="${esc(filters.q)}" placeholder="Search merchant, notes, tags..." class="pp-input col-span-2 sm:min-w-[200px] sm:flex-1 text-xs">
+            <select id="tx-f-type" class="pp-input sm:w-32 text-xs">
+              <option value="">All Types</option>
+              ${['expense', 'income', 'transfer', 'refund'].map((t) => `<option value="${t}" ${filters.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+            </select>
+            <select id="tx-f-cat" class="pp-input sm:w-40 text-xs">
+              <option value="">All Categories</option>
+              ${state.categories.map((c) => `<option value="${c.id}" ${filters.categoryId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+            </select>
+            <select id="tx-f-pm" class="pp-input col-span-2 sm:w-36 text-xs">
+              <option value="">All Methods</option>
+              ${['PhonePe UPI', 'Other UPI', 'Debit Card', 'Credit Card', 'Cash', 'Bank Transfer', 'Wallet', 'Other'].map((m) => `<option value="${m}" ${filters.paymentMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+            <button type="button" class="pp-btn pp-btn-primary pp-btn-sm" id="tx-f-apply">Apply</button>
+            <a class="pp-btn pp-btn-ghost pp-btn-sm" href="/api/v1/reports/export/csv?startDate=2000-01-01&endDate=2099-12-31">Export CSV</a>
+          </div>
         </div>
 
-        <div class="pp-card p-4">
+        <div class="pp-card p-0 overflow-hidden">
           ${data.items.length === 0 ? `
-            <div class="flex flex-col items-center justify-center gap-3 py-8 text-center">
-              <img src="/images/empty-transactions.svg" alt="" width="132">
-              <strong class="text-sm">No transactions match these filters</strong>
-              <button type="button" class="pp-btn pp-btn-primary pp-btn-sm" id="btn-empty-add">+ Add First Expense</button>
+            <div class="flex flex-col items-center justify-center gap-3 py-12 px-4 text-center">
+              <strong class="text-sm font-semibold">No transactions found</strong>
+              <p class="text-xs text-slate-400">Try clearing filters or add a new expense.</p>
+              <button type="button" class="pp-btn pp-btn-primary pp-btn-sm" id="btn-empty-add">+ Add Expense</button>
             </div>
           ` : `
-            <div class="overflow-x-auto">
+            <!-- Mobile Card List (zero horizontal scroll) -->
+            <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800 px-3.5">
+              ${data.items.map((t) => {
+                const isCredit = t.type === 'income' || t.type === 'refund';
+                const amtStr = `${isCredit ? '+' : t.type === 'transfer' ? '⇄ ' : ''}${fmtINR(t.amount_paise)}`;
+                return `
+                  <div class="tx-row pp-tx-card" data-tx-id="${t.id}">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <img src="${t.category_icon || '/images/categories/uncategorized.svg'}" alt="" width="28" height="28" class="shrink-0 rounded-lg">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                          <span class="text-sm font-medium truncate">${esc(t.merchant)}</span>
+                          ${t.is_demo ? `<span class="pp-pill pp-pill-demo shrink-0">Demo</span>` : ''}
+                        </div>
+                        <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-400">
+                          <span class="pp-num">${esc(t.local_date)}</span>
+                          <span>·</span>
+                          <span class="truncate">${t.is_split ? 'Split' : esc(t.category_name || 'Uncategorized')}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="pp-num text-sm font-semibold ${isCredit ? 'text-emerald-700 dark:text-emerald-400' : ''}">${amtStr}</div>
+                      <div class="mt-0.5 text-[11px] text-slate-400">${esc(t.payment_method)}</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Desktop Table -->
+            <div class="hidden md:block overflow-x-auto">
               <table class="w-full text-left text-xs">
-                <thead class="border-b border-slate-500/20 text-[11px] uppercase tracking-wide text-slate-400">
+                <thead class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-medium uppercase tracking-wide text-slate-400">
                   <tr>
-                    <th class="py-2 pr-3">Date</th>
-                    <th class="py-2 pr-3">Merchant</th>
-                    <th class="py-2 pr-3">Category</th>
-                    <th class="py-2 pr-3">Method</th>
-                    <th class="py-2 pr-3">Status</th>
-                    <th class="py-2 text-right">Amount</th>
+                    <th class="py-2.5 pl-4 pr-3">Date</th>
+                    <th class="py-2.5 pr-3">Merchant</th>
+                    <th class="py-2.5 pr-3">Category</th>
+                    <th class="py-2.5 pr-3">Method</th>
+                    <th class="py-2.5 pr-3">Status</th>
+                    <th class="py-2.5 pr-4 text-right">Amount</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-500/15">
-                  ${data.items.map((t) => `
-                    <tr class="tx-row cursor-pointer transition hover:bg-sky-500/5" data-tx-id="${t.id}">
-                      <td class="py-2.5 pr-3 whitespace-nowrap text-slate-400">${esc(t.local_date)}</td>
-                      <td class="py-2.5 pr-3">
-                        <strong class="font-semibold">${esc(t.merchant)}</strong>
-                        ${t.is_demo ? `<span class="pp-pill pp-pill-demo ml-1">Demo</span>` : ''}
-                        ${t.is_split ? `<span class="pp-pill pp-pill-neutral ml-1">Split (${t.splits.length})</span>` : ''}
+                <tbody class="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+                  ${data.items.map((t) => {
+                    const isCredit = t.type === 'income' || t.type === 'refund';
+                    return `
+                    <tr class="tx-row cursor-pointer" data-tx-id="${t.id}">
+                      <td class="py-3 pl-4 pr-3 whitespace-nowrap pp-num text-slate-400">${esc(t.local_date)}</td>
+                      <td class="py-3 pr-3">
+                        <span class="font-medium">${esc(t.merchant)}</span>
+                        ${t.is_demo ? `<span class="pp-pill pp-pill-demo ml-1.5">Demo</span>` : ''}
+                        ${t.is_split ? `<span class="pp-pill pp-pill-neutral ml-1.5">Split (${t.splits.length})</span>` : ''}
                       </td>
-                      <td class="py-2.5 pr-3">
-                        <span class="flex items-center gap-1.5">
-                          <img src="${t.category_icon || '/images/categories/uncategorized.svg'}" alt="" width="18" height="18">
+                      <td class="py-3 pr-3">
+                        <span class="inline-flex items-center gap-1.5">
+                          <img src="${t.category_icon || '/images/categories/uncategorized.svg'}" alt="" width="18" height="18" class="shrink-0">
                           <span>${t.is_split ? 'Split Categories' : esc(t.category_name || 'Uncategorized')}</span>
                         </span>
                       </td>
-                      <td class="py-2.5 pr-3">${esc(t.payment_method)}</td>
-                      <td class="py-2.5 pr-3">
-                        <span class="text-[11px] text-slate-400 mr-1">${esc(t.import_source)}</span>
-                        <span class="pp-pill ${txStatusPill(t.reconciliation_status)}">${esc(t.reconciliation_status)}</span>
+                      <td class="py-3 pr-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">${esc(t.payment_method)}</td>
+                      <td class="py-3 pr-3 whitespace-nowrap">
+                        <span class="pp-pill ${txStatusPill(t.reconciliation_status)}">${esc(t.reconciliation_status.replace(/_/g, ' '))}</span>
                       </td>
-                      <td class="py-2.5 text-right font-bold ${t.type === 'income' || t.type === 'refund' ? 'text-emerald-400' : ''}">
-                        ${t.type === 'income' || t.type === 'refund' ? '+' : t.type === 'transfer' ? '⇄ ' : ''}${fmtINR(t.amount_paise)}
+                      <td class="py-3 pr-4 text-right whitespace-nowrap pp-num font-semibold ${isCredit ? 'text-emerald-700 dark:text-emerald-400' : ''}">
+                        ${isCredit ? '+' : t.type === 'transfer' ? '⇄ ' : ''}${fmtINR(t.amount_paise)}
                       </td>
-                    </tr>
-                  `).join('')}
+                    </tr>`;
+                  }).join('')}
                 </tbody>
               </table>
             </div>
-            <div class="mt-3 flex items-center justify-between border-t border-slate-500/15 pt-3">
-              <span class="text-xs text-slate-400">Showing ${data.items.length} of ${data.total} (Page ${data.page})</span>
+
+            <div class="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 px-4 py-3">
+              <span class="pp-num text-xs text-slate-400">${data.items.length} of ${data.total} · Page ${data.page}</span>
               <div class="flex gap-2">
                 <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="tx-prev" ${data.page <= 1 ? 'disabled' : ''}>Prev</button>
                 <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="tx-next" ${data.page * data.limit >= data.total ? 'disabled' : ''}>Next</button>

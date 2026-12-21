@@ -1,37 +1,25 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>PaisaPilot — Personal Expense &amp; Budget Ledger</title>
-  <meta name="description" content="Personal expense ledger, receipt scanner, budget alerts, and 4-day email summaries.">
+  <meta name="description" content="Personal expense ledger, receipt scanner, daily & monthly budgets, and weekly email digests.">
   <link rel="icon" href="/images/paisapilot-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/app.css?v=13">
+  <link rel="stylesheet" href="/css/app.css?v=14">
 </head>
-<body class="min-h-screen font-sans antialiased relative">
+<body class="min-h-screen antialiased relative">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 pp-btn-primary">Skip to main content</a>
 
-  <!-- AMBIENT GLASS AURORA ATMOSPHERE -->
-  <div class="pp-glass-aurora" aria-hidden="true">
-    <div class="pp-aurora-orb pp-aurora-orb-1"></div>
-    <div class="pp-aurora-orb pp-aurora-orb-2"></div>
-    <div class="pp-aurora-orb pp-aurora-orb-3"></div>
-    <div class="pp-aurora-orb pp-aurora-orb-4"></div>
-    <div class="pp-glass-grid"></div>
-  </div>
-
-  <!-- OPENING 3D LAUNCH SPLASH -->
+  <!-- Minimal Launch Splash -->
   <div id="pp-launch-splash" class="fixed inset-0 z-50 grid place-items-center px-6" aria-hidden="true">
-    <div class="pp-splash-emblem flex flex-col items-center gap-4 text-center">
-      <div class="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 shadow-xl">
-        <img src="/images/paisapilot-logo.svg" alt="" width="40" height="40" class="rounded-xl">
+    <div class="flex flex-col items-center gap-3 text-center">
+      <div class="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+        <img src="/images/paisapilot-logo.svg" alt="" width="30" height="30" class="rounded-lg">
       </div>
-      <div>
-        <div class="text-xl font-bold tracking-tight">PaisaPilot</div>
-        <div class="text-xs text-slate-500 dark:text-slate-400">Personal Expense &amp; Budget Ledger</div>
-      </div>
-      <div class="h-1 w-32 overflow-hidden rounded-full bg-slate-500/20">
-        <div class="pp-splash-bar h-full w-full origin-left rounded-full bg-teal-600 dark:bg-emerald-400"></div>
+      <div class="text-base font-semibold tracking-tight">PaisaPilot</div>
+      <div class="h-0.5 w-24 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+        <div class="pp-splash-bar h-full w-full origin-left rounded-full bg-teal-700 dark:bg-teal-400"></div>
       </div>
     </div>
   </div>
@@ -39,21 +27,21 @@
   <!-- AUTH SHELL -->
   <div id="auth-shell" class="hidden min-h-screen relative z-10 grid place-items-center p-4 sm:p-6">
     <div class="pp-card pp-view-enter w-full max-w-md p-6 sm:p-8 space-y-5">
-      <div class="flex items-center gap-3.5">
-        <img src="/images/paisapilot-logo.svg" alt="PaisaPilot" width="44" height="44" class="rounded-xl shrink-0">
+      <div class="flex items-center gap-3">
+        <img src="/images/paisapilot-logo.svg" alt="PaisaPilot" width="38" height="38" class="rounded-lg shrink-0">
         <div>
-          <h1 class="text-xl font-bold tracking-tight">PaisaPilot</h1>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Personal expense tracking &amp; monthly budgets</p>
+          <h1 class="text-lg font-semibold tracking-tight">PaisaPilot</h1>
+          <p class="text-xs text-slate-400">Personal expense ledger &amp; budgets</p>
         </div>
       </div>
 
       <div class="pp-surface-sub grid grid-cols-3 gap-1 p-1" role="tablist">
         <button type="button" class="tab-btn active" data-auth-tab="login">Sign In</button>
-        <button type="button" class="tab-btn" data-auth-tab="register">Create Account</button>
+        <button type="button" class="tab-btn" data-auth-tab="register">Register</button>
         <button type="button" class="tab-btn" data-auth-tab="reset">Reset</button>
       </div>
 
-      <div id="auth-alert" class="hidden rounded-xl border px-3.5 py-2.5 text-xs font-medium" role="alert"></div>
+      <div id="auth-alert" class="hidden rounded-lg border px-3.5 py-2.5 text-xs font-medium" role="alert"></div>
 
       <form id="form-login" class="space-y-3.5">
         <label class="pp-label">Email
@@ -85,10 +73,10 @@
           </select>
         </label>
         <label class="flex items-center gap-2.5 text-xs text-slate-400 cursor-pointer pt-1">
-          <input type="checkbox" name="loadDemo" value="1" class="h-4 w-4 rounded accent-sky-400">
-          <span>Load removable demo transactions to explore charts &amp; 3D scenes</span>
+          <input type="checkbox" name="loadDemo" value="1" class="h-4 w-4 rounded accent-teal-600">
+          <span>Load removable sample transactions to explore</span>
         </label>
-        <button type="submit" class="pp-btn-primary w-full">Create PaisaPilot Account</button>
+        <button type="submit" class="pp-btn-primary w-full">Create Account</button>
       </form>
 
       <form id="form-reset" class="hidden space-y-3.5">
@@ -96,7 +84,7 @@
           <input type="email" name="email" required placeholder="you@example.com" class="pp-input">
         </label>
         <button type="submit" class="pp-btn-secondary w-full">Request Reset Token</button>
-        <div id="reset-confirm-box" class="hidden space-y-3 pt-2 border-t border-slate-700/40">
+        <div id="reset-confirm-box" class="hidden space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
           <label class="pp-label">Reset Token
             <input type="text" id="reset-token-input" placeholder="Paste reset token" class="pp-input">
           </label>
@@ -108,42 +96,78 @@
       </form>
 
       <p class="text-[11px] text-center text-slate-400">
-        Security first: PaisaPilot never asks for your UPI PIN, OTP, or banking password.
+        PaisaPilot never asks for your UPI PIN, OTP, or banking password.
       </p>
     </div>
   </div>
 
   <!-- MAIN APPLICATION SHELL -->
-  <div id="app-shell" class="hidden min-h-screen relative z-10 lg:grid lg:grid-cols-[272px_1fr]">
-    <div id="sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-md lg:hidden" aria-hidden="true"></div>
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-72 max-w-[82vw] -translate-x-full lg:translate-x-0 lg:sticky lg:top-3.5 lg:m-3.5 lg:mr-0 lg:h-[calc(100vh-1.75rem)] lg:w-auto lg:rounded-3xl flex flex-col p-4 pp-glass-sidebar transition-transform duration-300 ease-out">
-      <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-900/10 dark:border-white/10">
-        <div class="flex items-center gap-2.5">
-          <img src="/images/paisapilot-logo.svg" alt="PaisaPilot" width="32" height="32" class="rounded-lg shadow-md">
-          <div>
-            <div class="font-bold text-sm tracking-tight">PaisaPilot</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400" id="sidebar-tz">IST · INR</div>
+  <div id="app-shell" class="hidden min-h-screen relative z-10 lg:grid lg:grid-cols-[248px_1fr]">
+    <div id="sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-[2px] lg:hidden" aria-hidden="true"></div>
+
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-[264px] max-w-[82vw] -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:w-auto flex flex-col px-3.5 py-4 pp-glass-sidebar transition-transform duration-200 ease-out">
+      <div class="flex items-center justify-between gap-2 px-2 pb-4 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="/images/paisapilot-logo.svg" alt="PaisaPilot" width="30" height="30" class="rounded-lg shrink-0">
+          <div class="min-w-0">
+            <div class="font-semibold text-sm tracking-tight leading-tight">PaisaPilot</div>
+            <div class="text-[11px] text-slate-400 truncate" id="sidebar-tz">IST · INR</div>
           </div>
         </div>
-        <button type="button" class="lg:hidden pp-btn-ghost pp-btn-sm" id="btn-close-sidebar" aria-label="Close navigation">&times;</button>
+        <button type="button" class="lg:hidden pp-btn-ghost pp-btn-sm px-2" id="btn-close-sidebar" aria-label="Close navigation">&times;</button>
       </div>
 
-      <nav class="flex-1 overflow-y-auto py-3 space-y-1" aria-label="Primary">
-        <a href="/dashboard" class="pp-nav-item" data-route="dashboard"><span>Dashboard</span></a>
-        <a href="/transactions" class="pp-nav-item" data-route="transactions"><span>Transactions</span></a>
-        <a href="/import" class="pp-nav-item" data-route="import"><span>Import &amp; Scan</span></a>
-        <a href="/budgets" class="pp-nav-item" data-route="budgets"><span>Budgets</span></a>
-        <a href="/goals" class="pp-nav-item" data-route="goals"><span>Savings Goals</span></a>
-        <a href="/reports" class="pp-nav-item" data-route="reports"><span>Reports &amp; Exports</span></a>
-        <a href="/email-settings" class="pp-nav-item" data-route="email-settings"><span>Sunday &amp; Budget Emails</span></a>
-        <a href="/settings" class="pp-nav-item" data-route="settings"><span>Settings &amp; Privacy</span></a>
+      <nav class="flex-1 overflow-y-auto py-3 space-y-0.5" aria-label="Primary">
+        <div class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Workspace</div>
+        <a href="/dashboard" class="pp-nav-item" data-route="dashboard">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 opacity-80" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span>Dashboard</span>
+          <span class="pp-nav-dot"></span>
+        </a>
+        <a href="/transactions" class="pp-nav-item" data-route="transactions">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 opacity-80" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          <span>Transactions</span>
+          <span class="pp-nav-dot"></span>
+        </a>
+        <a href="/import" class="pp-nav-item" data-route="import">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 opacity-80" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Import &amp; Scan</span>
+          <span class="pp-nav-dot"></span>
+        </a>
+        <a href="/budgets" class="pp-nav-item" data-route="budgets">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 opacity-80" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>Budgets</span>
+          <span class="pp-nav-dot"></span>
+        </a>
+        <a href="/goals" class="pp-nav-item" data-route="goals">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 opacity-80" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+          <span>Savings Goals</span>
+          <span class="pp-nav-dot"></span>
+        </a>
+
+        <div class="px-3 pt-4 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">System</div>
+        <a href="/reports" class="pp-nav-item" data-route="reports">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 opacity-80" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span>Reports &amp; Exports</span>
+          <span class="pp-nav-dot"></span>
+        </a>
+        <a href="/email-settings" class="pp-nav-item" data-route="email-settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 opacity-80" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>
+          <span>Email Alerts</span>
+          <span class="pp-nav-dot"></span>
+        </a>
+        <a href="/settings" class="pp-nav-item" data-route="settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0 opacity-80" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          <span>Settings</span>
+          <span class="pp-nav-dot"></span>
+        </a>
       </nav>
 
-      <div class="pt-3 border-t border-slate-900/10 dark:border-white/10 space-y-2.5">
+      <div class="pt-3 px-2 border-t border-slate-200/80 dark:border-slate-800/80">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div id="user-name-label" class="text-xs font-semibold truncate">User</div>
-            <div id="user-email-label" class="text-[11px] text-slate-500 dark:text-slate-400 truncate"></div>
+            <div id="user-email-label" class="text-[11px] text-slate-400 truncate"></div>
           </div>
           <button type="button" class="pp-btn-ghost pp-btn-sm shrink-0" id="btn-logout">Sign out</button>
         </div>
@@ -151,21 +175,23 @@
     </aside>
 
     <div class="flex flex-col min-w-0">
-      <header class="sticky top-0 lg:top-3.5 z-20 flex items-center justify-between gap-2 px-3.5 sm:px-6 py-3 lg:mx-3.5 lg:mt-3.5 lg:rounded-2xl pp-glass-header">
+      <header class="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 px-4 sm:px-6 pp-glass-header">
         <div class="flex items-center gap-2.5 min-w-0">
-          <button type="button" class="lg:hidden pp-btn-ghost pp-btn-sm px-2.5" id="btn-open-sidebar" aria-label="Open navigation">☰</button>
-          <h2 id="page-title" class="text-base sm:text-lg font-bold tracking-tight truncate">Dashboard</h2>
+          <button type="button" class="lg:hidden pp-btn-ghost pp-btn-sm px-2.5 shrink-0" id="btn-open-sidebar" aria-label="Open navigation">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h2 id="page-title" class="text-sm sm:text-base font-semibold tracking-tight truncate">Dashboard</h2>
         </div>
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button type="button" class="pp-btn-ghost pp-btn-sm px-2.5 sm:px-3 whitespace-nowrap" id="btn-toggle-3d" title="Toggle 3D visualizations">3D: On</button>
-          <button type="button" class="pp-btn-ghost pp-btn-sm px-2.5 sm:px-3 whitespace-nowrap" id="btn-toggle-theme" title="Switch dark/light theme">Theme</button>
-          <button type="button" class="pp-btn-primary pp-btn-sm sm:px-4 whitespace-nowrap" id="btn-quick-add">+ Add Expense</button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" class="hidden pp-btn-ghost pp-btn-sm whitespace-nowrap" id="btn-toggle-3d" title="Toggle 3D visualizations">3D: On</button>
+          <button type="button" class="pp-btn-ghost pp-btn-sm whitespace-nowrap" id="btn-toggle-theme" title="Switch dark/light theme">Light</button>
+          <button type="button" class="pp-btn-primary pp-btn-sm whitespace-nowrap" id="btn-quick-add">+ Add Expense</button>
         </div>
       </header>
 
-      <div id="global-toast" class="hidden fixed top-16 right-4 sm:right-5 z-50 max-w-[calc(100vw-2rem)] px-4 py-2.5 rounded-xl text-xs font-medium" role="status" aria-live="polite"></div>
+      <div id="global-toast" class="hidden fixed top-16 right-4 z-50 max-w-[calc(100vw-2rem)] px-4 py-2.5 rounded-lg text-xs font-medium" role="status" aria-live="polite"></div>
 
-      <main id="main-content" class="pp-stage-3d flex-1 w-full max-w-7xl mx-auto p-3.5 sm:p-6 pb-24 lg:pb-12" tabindex="-1">
+      <main id="main-content" class="flex-1 w-full max-w-[1200px] mx-auto px-3.5 py-4 sm:p-6 pb-28 lg:pb-24" tabindex="-1">
         <section id="view-dashboard" class="view-section hidden"></section>
         <section id="view-transactions" class="view-section hidden"></section>
         <section id="view-import" class="view-section hidden"></section>
@@ -180,61 +206,59 @@
     <!-- MOBILE BOTTOM NAVIGATION BAR -->
     <nav class="lg:hidden fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center gap-1 pp-glass-dock px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]" aria-label="Mobile Navigation">
       <a href="/dashboard" class="pp-dock-item" data-route="dashboard">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
         <span>Home</span>
       </a>
       <a href="/transactions" class="pp-dock-item" data-route="transactions">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
         <span>Ledger</span>
       </a>
-      <button type="button" id="btn-dock-add" class="pp-glass-accent flex flex-col items-center justify-center gap-0.5 min-h-[46px] rounded-xl text-[11px] font-bold active:scale-95 transition">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <button type="button" id="btn-dock-add" class="pp-glass-accent flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-xl text-[11px] font-semibold active:scale-95 transition">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span>Add</span>
       </button>
       <a href="/import" class="pp-dock-item" data-route="import">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <span>Scan</span>
       </a>
       <button type="button" id="btn-mobile-more" class="pp-dock-item" aria-label="Open all sections">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
         <span>More</span>
       </button>
     </nav>
 
-    <!-- FLOATING ROUND INSIGHTS CHATBOT (BOTTOM-RIGHT) -->
+    <!-- FLOATING SPENDING ASSISTANT -->
     <div id="ai-chat-widget">
-      <div id="ai-chat-panel" class="hidden pp-view-enter fixed bottom-36 right-3.5 lg:bottom-24 lg:right-6 z-40 w-[min(390px,calc(100vw-1.75rem))] max-h-[min(520px,calc(100vh-11rem))] flex flex-col overflow-hidden rounded-2xl" role="dialog" aria-label="PaisaPilot Spending Assistant">
-        <div class="flex items-center justify-between gap-2 border-b border-slate-500/15 px-4 py-3">
+      <div id="ai-chat-panel" class="hidden pp-view-enter fixed bottom-36 right-3.5 lg:bottom-20 lg:right-6 z-40 w-[min(370px,calc(100vw-1.75rem))] max-h-[min(500px,calc(100vh-11rem))] flex flex-col overflow-hidden rounded-2xl" role="dialog" aria-label="PaisaPilot Spending Assistant">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
           <div class="flex items-center gap-2.5">
-            <span class="pp-glass-accent flex h-8 w-8 items-center justify-center rounded-full">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
+            <span class="pp-glass-accent flex h-7 w-7 items-center justify-center rounded-lg">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             </span>
             <div>
-              <div class="text-xs font-bold leading-tight">Spending Assistant</div>
-              <div id="ai-chat-mode" class="text-[11px] text-slate-500 dark:text-slate-400">Grounded in your ledger</div>
+              <div class="text-xs font-semibold leading-tight">Spending Assistant</div>
+              <div id="ai-chat-mode" class="text-[11px] text-slate-400">Answers from your ledger</div>
             </div>
           </div>
-          <button type="button" id="btn-close-ai-chat" class="pp-btn-ghost pp-btn-sm" aria-label="Close assistant">&times;</button>
+          <button type="button" id="btn-close-ai-chat" class="pp-btn-ghost pp-btn-sm px-2" aria-label="Close assistant">&times;</button>
         </div>
 
         <div id="ai-chat-messages" class="flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs"></div>
 
-        <div class="flex flex-wrap gap-1.5 border-t border-slate-500/15 px-3 py-2">
-          <button type="button" class="ai-chat-chip pp-surface-sub px-2.5 py-1 text-[11px] font-medium hover:border-emerald-500/50" data-q="How much did I spend on food this month?">Food spend?</button>
-          <button type="button" class="ai-chat-chip pp-surface-sub px-2.5 py-1 text-[11px] font-medium hover:border-emerald-500/50" data-q="What are my top merchants this month?">Top merchants</button>
-          <button type="button" class="ai-chat-chip pp-surface-sub px-2.5 py-1 text-[11px] font-medium hover:border-emerald-500/50" data-q="Any unusual spending spikes or insights?">Spikes?</button>
+        <div class="flex flex-wrap gap-1.5 border-t border-slate-200 dark:border-slate-800 px-3 py-2">
+          <button type="button" class="ai-chat-chip pp-surface-sub px-2.5 py-1 text-[11px] font-medium hover:border-teal-600/40" data-q="How much did I spend on food this month?">Food spend?</button>
+          <button type="button" class="ai-chat-chip pp-surface-sub px-2.5 py-1 text-[11px] font-medium hover:border-teal-600/40" data-q="What are my top merchants this month?">Top merchants</button>
+          <button type="button" class="ai-chat-chip pp-surface-sub px-2.5 py-1 text-[11px] font-medium hover:border-teal-600/40" data-q="Any unusual spending spikes or insights?">Spikes?</button>
         </div>
 
-        <form id="ai-chat-form" class="flex gap-2 border-t border-slate-500/15 p-3">
+        <form id="ai-chat-form" class="flex gap-2 border-t border-slate-200 dark:border-slate-800 p-3">
           <input type="text" id="ai-chat-input" required class="pp-input text-xs" placeholder="Ask about your spending...">
           <button type="submit" class="pp-btn-primary pp-btn-sm shrink-0">Send</button>
         </form>
       </div>
 
-      <button type="button" id="ai-chat-fab" class="pp-glass-accent fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-40 flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full ring-4 ring-emerald-400/20 transition-transform hover:scale-105 active:scale-95 cursor-pointer" aria-label="Open Spending Assistant" title="Spending Assistant">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <button type="button" id="ai-chat-fab" class="pp-glass-accent fixed bottom-20 right-3.5 lg:bottom-5 lg:right-6 z-40 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95 cursor-pointer" aria-label="Open Spending Assistant" title="Spending Assistant">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
       </button>
@@ -243,21 +267,21 @@
 
   <!-- ADD / EDIT TRANSACTION MODAL -->
   <dialog id="tx-modal" class="pp-dialog" aria-labelledby="tx-modal-title">
-    <form id="tx-form" class="p-5 sm:p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 id="tx-modal-title" class="text-base font-bold">Add Transaction</h3>
-        <button type="button" class="pp-btn-ghost pp-btn-sm" id="btn-close-tx-modal" aria-label="Close">&times;</button>
+    <form id="tx-form" class="p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 id="tx-modal-title" class="text-sm sm:text-base font-semibold tracking-tight">Add Transaction</h3>
+        <button type="button" class="pp-btn-ghost pp-btn-sm px-2.5" id="btn-close-tx-modal" aria-label="Close">&times;</button>
       </div>
 
-      <div class="pp-surface-sub flex gap-2 p-2">
-        <input type="text" id="ai-parse-input" class="pp-input" placeholder='Quick entry: "Paid Rs 420 to Swiggy via UPI"'>
+      <div class="pp-surface-sub flex flex-col sm:flex-row gap-2 p-2">
+        <input type="text" id="ai-parse-input" class="pp-input text-xs" placeholder='Quick entry: "Paid Rs 420 to Swiggy via UPI"'>
         <button type="button" class="pp-btn-secondary pp-btn-sm shrink-0" id="btn-ai-parse">Auto-fill</button>
       </div>
 
       <input type="hidden" id="tx-id">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label class="pp-label">Amount (INR)
-          <input type="number" step="0.01" min="0.01" id="tx-amount" required placeholder="420.00" class="pp-input">
+          <input type="number" step="0.01" min="0.01" id="tx-amount" required placeholder="420.00" class="pp-input pp-num">
         </label>
         <label class="pp-label">Type
           <select id="tx-type" class="pp-input">
@@ -276,12 +300,12 @@
         <label class="pp-label">Category
           <div class="flex gap-1.5">
             <select id="tx-category" class="pp-input"></select>
-            <button type="button" class="pp-btn-ghost pp-btn-sm shrink-0" id="btn-tx-add-cat" title="Add custom category">+</button>
-            <button type="button" class="pp-btn-ghost pp-btn-sm shrink-0" id="btn-ai-cat" title="Suggest with AI">AI</button>
+            <button type="button" class="pp-btn-ghost pp-btn-sm shrink-0 px-2.5" id="btn-tx-add-cat" title="Add custom category">+</button>
+            <button type="button" class="pp-btn-ghost pp-btn-sm shrink-0 px-2.5" id="btn-ai-cat" title="Suggest with AI">AI</button>
           </div>
           <div id="tx-new-cat-row" class="mt-1.5 hidden flex gap-1.5">
-            <input type="text" id="tx-new-cat-name" placeholder="New category name (e.g. Fuel, Gym)" maxlength="40" class="pp-input text-xs">
-            <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm shrink-0" id="btn-tx-new-cat-save">Add</button>
+            <input type="text" id="tx-new-cat-name" placeholder="New category (e.g. Fuel, Gym)" maxlength="40" class="pp-input text-xs">
+            <button type="button" class="pp-btn-secondary pp-btn-sm shrink-0" id="btn-tx-new-cat-save">Add</button>
           </div>
         </label>
         <label class="pp-label">Payment Method
@@ -299,7 +323,7 @@
         <label class="pp-label">Reference / UTR (optional)
           <input type="text" id="tx-ref" placeholder="Masked or short ref" class="pp-input">
         </label>
-        <label class="pp-label">Reconciliation Status
+        <label class="pp-label">Status
           <select id="tx-status" class="pp-input">
             <option value="verified">Verified</option>
             <option value="captured">Captured</option>
@@ -318,7 +342,7 @@
         </label>
       </div>
 
-      <div id="tx-split-section" class="p-3 rounded-xl border border-dashed border-slate-500/30 space-y-2">
+      <div id="tx-split-section" class="pp-surface-sub p-3 space-y-2 border-dashed">
         <div class="flex items-center justify-between">
           <span class="text-xs text-slate-400">Split across categories (optional)</span>
           <button type="button" class="pp-btn-ghost pp-btn-sm" id="btn-add-split">+ Add Split</button>
@@ -326,26 +350,26 @@
         <div id="tx-splits-list" class="space-y-2"></div>
       </div>
 
-      <label class="hidden flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer" id="tx-learn-rule-wrap">
-        <input type="checkbox" id="tx-learn-rule" class="h-4 w-4 rounded accent-sky-400">
+      <label class="hidden flex items-center gap-2 text-xs text-slate-500 dark:text-slate-300 cursor-pointer" id="tx-learn-rule-wrap">
+        <input type="checkbox" id="tx-learn-rule" class="h-4 w-4 rounded accent-teal-600">
         <span>Always categorize this merchant under the selected category</span>
       </label>
 
-      <div id="tx-receipt-box" class="hidden flex items-center justify-between gap-2 text-xs">
+      <div id="tx-receipt-box" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
         <span class="text-slate-400" id="tx-receipt-status">Attach receipt (PNG/JPG/PDF &le;5MB)</span>
-        <input type="file" id="tx-receipt-file" accept=".png,.jpg,.jpeg,.webp,.pdf" class="text-xs">
+        <input type="file" id="tx-receipt-file" accept=".png,.jpg,.jpeg,.webp,.pdf" class="text-xs max-w-full">
       </div>
 
-      <div class="flex items-center justify-between pt-2 border-t border-slate-500/15">
+      <div class="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
         <button type="button" class="hidden pp-btn-danger pp-btn-sm" id="btn-delete-tx">Delete</button>
         <div class="flex items-center gap-2 ml-auto">
           <button type="button" class="pp-btn-ghost pp-btn-sm" id="btn-cancel-tx">Cancel</button>
-          <button type="submit" class="pp-btn-primary pp-btn-sm" id="btn-save-tx">Save Transaction</button>
+          <button type="submit" class="pp-btn-primary pp-btn-sm" id="btn-save-tx">Save</button>
         </div>
       </div>
     </form>
   </dialog>
 
-  <script type="module" src="/js/app.js?v=13"></script>
+  <script type="module" src="/js/app.js?v=14"></script>
 </body>
 </html>

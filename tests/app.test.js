@@ -260,6 +260,32 @@ test('8. Payment image preview, 4-day summary cadence, and immediate budget exce
   const previewRes = await agentA.get('/api/v1/email/preview');
   assert.equal(previewRes.status, 200);
   assert.ok(previewRes.body.budgetAlertHtml && previewRes.body.budgetAlertHtml.includes('Budget Alert'));
+
+  // 8e. Monthly budget remaining uses full month spend even when filtering to Today only
+  const prevDay = today.endsWith('-01') ? null : `${activeMonth}-${String(Math.max(1, Number(today.slice(8, 10)) - 1)).padStart(2, '0')}`;
+  if (prevDay && prevDay !== today) {
+    await agentA.post('/api/v1/transactions').send({
+      amount: '200.00',
+      type: 'expense',
+      localDate: prevDay,
+      merchant: 'Yesterday Coffee',
+      categoryId: catFoodId,
+      paymentMethod: 'Other UPI'
+    });
+    const fullMonthSum = await agentA.get(`/api/v1/dashboard/summary?startDate=${activeMonth}-01&endDate=${activeMonth}-31&monthKey=${activeMonth}`);
+    const todayOnlySum = await agentA.get(`/api/v1/dashboard/summary?startDate=${today}&endDate=${today}&monthKey=${activeMonth}`);
+    assert.equal(todayOnlySum.body.summary.monthNetSpentPaise, fullMonthSum.body.summary.monthNetSpentPaise);
+    assert.equal(todayOnlySum.body.summary.budgetRemainingPaise, fullMonthSum.body.summary.budgetRemainingPaise);
+  }
+
+  // 8f. Exceeding separate Daily Budget sends immediately (not queued for 1 hour)
+  await agentA.put('/api/v1/budgets').send({ monthKey: activeMonth, overallLimit: '50000', dailyLimit: '100' });
+  const dailyAlertLog = await db.get(
+    `SELECT report_type, status, idempotency_key, failure_reason FROM email_delivery_logs WHERE idempotency_key = ? ORDER BY created_at DESC LIMIT 1`,
+    [`${userIdA}:${today}:daily_budget_exceeded`]
+  );
+  assert.ok(dailyAlertLog, 'Daily budget exceeded alert should be logged immediately');
+  assert.notEqual(dailyAlertLog.status, 'queued', 'Daily budget alert must dispatch immediately, not stay queued for 1 hr');
 });
 
 test('9. User custom categories CRUD and auto-creation during CSV upload', async () => {
