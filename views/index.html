@@ -6,7 +6,7 @@
   <title>PaisaPilot — Personal Expense &amp; Budget Ledger</title>
   <meta name="description" content="Personal expense ledger, receipt scanner, daily & monthly budgets, and weekly email digests.">
   <link rel="icon" href="/images/paisapilot-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/app.css?v=14">
+  <link rel="stylesheet" href="/css/app.css?v=15">
 </head>
 <body class="min-h-screen antialiased relative">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 pp-btn-primary">Skip to main content</a>
@@ -102,10 +102,10 @@
   </div>
 
   <!-- MAIN APPLICATION SHELL -->
-  <div id="app-shell" class="hidden min-h-screen relative z-10 lg:grid lg:grid-cols-[248px_1fr]">
+  <div id="app-shell" class="hidden min-h-screen relative z-10">
     <div id="sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-[2px] lg:hidden" aria-hidden="true"></div>
 
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-[264px] max-w-[82vw] -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:w-auto flex flex-col px-3.5 py-4 pp-glass-sidebar transition-transform duration-200 ease-out">
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-[264px] max-w-[82vw] -translate-x-full lg:translate-x-0 lg:w-[248px] flex flex-col px-3.5 py-4 pp-glass-sidebar transition-transform duration-200 ease-out">
       <div class="flex items-center justify-between gap-2 px-2 pb-4 border-b border-slate-200/80 dark:border-slate-800/80">
         <div class="flex items-center gap-2.5 min-w-0">
           <img src="/images/paisapilot-logo.svg" alt="PaisaPilot" width="30" height="30" class="rounded-lg shrink-0">
@@ -174,7 +174,7 @@
       </div>
     </aside>
 
-    <div class="flex flex-col min-w-0">
+    <div class="flex flex-col min-w-0 lg:pl-[248px] min-h-screen">
       <header class="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 px-4 sm:px-6 pp-glass-header">
         <div class="flex items-center gap-2.5 min-w-0">
           <button type="button" class="lg:hidden pp-btn-ghost pp-btn-sm px-2.5 shrink-0" id="btn-open-sidebar" aria-label="Open navigation">
@@ -257,7 +257,7 @@
         </form>
       </div>
 
-      <button type="button" id="ai-chat-fab" class="pp-glass-accent fixed bottom-20 right-3.5 lg:bottom-5 lg:right-6 z-40 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95 cursor-pointer" aria-label="Open Spending Assistant" title="Spending Assistant">
+      <button type="button" id="ai-chat-fab" class="pp-glass-accent fixed bottom-20 right-3.5 lg:bottom-5 lg:right-5 z-40 flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95 cursor-pointer" aria-label="Open Spending Assistant" title="Spending Assistant">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
@@ -370,6 +370,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="/js/app.js?v=14"></script>
+  <script type="module" src="/js/app.js?v=15"></script>
 </body>
 </html>

@@ -532,6 +532,22 @@
   .hidden { display: none !important; }
 }
 
+/* Explicit responsive display helpers (never collide with .hidden !important) */
+.pp-mobile-only {
+  display: block;
+}
+.pp-desktop-only {
+  display: none;
+}
+@media (min-width: 768px) {
+  .pp-mobile-only {
+    display: none;
+  }
+  .pp-desktop-only {
+    display: block;
+  }
+}
+
 #btn-quick-add {
   display: none;
 }

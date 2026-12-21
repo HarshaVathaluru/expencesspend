@@ -7,7 +7,7 @@ import {
   renderReportsView,
   renderEmailSettingsView,
   renderSettingsView
-} from './views-extra.js?v=14';
+} from './views-extra.js?v=15';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
@@ -412,7 +412,7 @@ async function renderTransactionsView(root) {
             </div>
           ` : `
             <!-- Mobile Card List (zero horizontal scroll) -->
-            <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800 px-3.5">
+            <div class="pp-mobile-only divide-y divide-slate-200 dark:divide-slate-800 px-3.5">
               ${data.items.map((t) => {
                 const isCredit = t.type === 'income' || t.type === 'refund';
                 const amtStr = `${isCredit ? '+' : t.type === 'transfer' ? '⇄ ' : ''}${fmtINR(t.amount_paise)}`;
@@ -442,7 +442,7 @@ async function renderTransactionsView(root) {
             </div>
 
             <!-- Desktop Table -->
-            <div class="hidden md:block overflow-x-auto">
+            <div class="pp-desktop-only overflow-x-auto">
               <table class="w-full text-left text-xs">
                 <thead class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-medium uppercase tracking-wide text-slate-400">
                   <tr>

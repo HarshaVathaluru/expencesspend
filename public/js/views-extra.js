@@ -752,7 +752,7 @@ export async function renderEmailSettingsView(root) {
           <h3 class="text-sm font-semibold">Delivery Logs</h3>
         </div>
         <!-- Mobile card list -->
-        <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800 px-4">
+        <div class="pp-mobile-only divide-y divide-slate-200 dark:divide-slate-800 px-4">
           ${emailCfg.logs.length === 0 ? `<div class="py-4 text-xs text-slate-400">No email dispatches recorded yet.</div>` : emailCfg.logs.map((l) => `
             <div class="py-3 space-y-1 text-xs">
               <div class="flex items-center justify-between gap-2">
@@ -765,7 +765,7 @@ export async function renderEmailSettingsView(root) {
           `).join('')}
         </div>
         <!-- Desktop table -->
-        <div class="hidden md:block overflow-x-auto">
+        <div class="pp-desktop-only overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-medium uppercase tracking-wide text-slate-400">
               <tr><th class="py-2.5 pl-4 pr-3">Time</th><th class="py-2.5 pr-3">Type</th><th class="py-2.5 pr-3">Recipient</th><th class="py-2.5 pr-3">Status</th><th class="py-2.5 pr-3">Retries</th><th class="py-2.5 pr-4">Details</th></tr>
