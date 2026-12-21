@@ -98,9 +98,13 @@ function createApp() {
   const spaRoutes = [
     '/',
     '/auth',
+    '/register',
+    '/reset',
     '/dashboard',
     '/transactions',
     '/transactions/new',
+    '/upcoming',
+    '/calendar',
     '/import',
     '/sources',
     '/reconciliation',

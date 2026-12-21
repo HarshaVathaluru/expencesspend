@@ -6,12 +6,16 @@ import {
   renderGoalsView,
   renderReportsView,
   renderEmailSettingsView,
-  renderSettingsView
-} from './views-extra.js?v=15';
+  renderSettingsView,
+  renderUpcomingView,
+  renderCalendarView
+} from './views-extra.js?v=16';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
   transactions: 'Transactions',
+  upcoming: 'Upcoming Transactions',
+  calendar: 'Spending Calendar',
   import: 'Import & Scan',
   budgets: 'Budgets',
   goals: 'Savings Goals',
@@ -19,6 +23,14 @@ const ROUTE_TITLES = {
   'email-settings': 'Email Alerts',
   settings: 'Settings'
 };
+
+function updateReviewBadge(count) {
+  const badge = document.getElementById('nav-review-badge');
+  if (!badge) return;
+  const n = Number(count) || 0;
+  badge.textContent = String(n);
+  badge.classList.toggle('hidden', n <= 0);
+}
 
 function txStatusPill(status) {
   const s = String(status || '').toLowerCase();
@@ -120,7 +132,7 @@ function renderDailyTrendSvg(dailyTrend) {
     const showLabel = count <= 10 || i === 0 || i === count - 1 || i === Math.floor(count / 2);
     return `
       <g>
-        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="#0f766e" fill-opacity="0.88">
+        <rect class="pp-bar-rise" style="animation-delay:${Math.min(i * 35, 320)}ms" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="#0f766e" fill-opacity="0.88">
           <title>${esc(d.date)}: ${fmtINR(val)}</title>
         </rect>
         ${showLabel ? `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 8}" text-anchor="middle" fill="#8b94a5" font-size="10" style="font-variant-numeric:tabular-nums">${esc(shortDate)}</text>` : ''}
@@ -170,6 +182,20 @@ async function renderDashboardView(root) {
     custom: 'Selected Period'
   }[state.datePreset] || 'Period';
 
+  const reviewCount = Number(summary.reconciliationCounts?.needs_review || 0) + Number(summary.reconciliationCounts?.possible_duplicate || 0);
+  updateReviewBadge(reviewCount);
+
+  // Informational Month-End Pace Forecast (never modifies user's set Daily/Monthly limits)
+  const todayParts = getTodayInUserTz().split('-').map(Number);
+  const daysInActiveMonth = todayParts[0] && todayParts[1] ? new Date(todayParts[0], todayParts[1], 0).getDate() : 30;
+  const elapsedDays = Math.max(1, todayParts[2] || 1);
+  const forecastMonthPaise = summary.monthKey === getTodayInUserTz().slice(0, 7) && monthSpent > 0
+    ? Math.round((monthSpent / elapsedDays) * daysInActiveMonth)
+    : 0;
+  const upcoming = Array.isArray(summary.upcomingRecurring) ? summary.upcomingRecurring.slice(0, 4) : [];
+  const topCats = Array.isArray(summary.categories) ? summary.categories.slice(0, 5) : [];
+  const maxCatPaise = Math.max(...topCats.map((c) => Number(c.totalPaise) || 0), 1);
+
   const dismissedFailKey = (() => {
     try { return localStorage.getItem('pp_dismissed_email_fail') || ''; } catch { return ''; }
   })();
@@ -186,6 +212,12 @@ async function renderDashboardView(root) {
             <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="email-settings">Send Test</button>
             <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm px-2.5" id="btn-dismiss-email-fail" aria-label="Dismiss">&times;</button>
           </div>
+        </div>
+      ` : ''}
+      ${reviewCount > 0 ? `
+        <div class="pp-alert-warning flex flex-wrap items-center justify-between gap-2">
+          <span><strong>${reviewCount} transaction(s)</strong> need review or look like duplicates.</span>
+          <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-dash-review">Review now &rarr;</button>
         </div>
       ` : ''}
       ${summary.demoCount > 0 ? `
@@ -252,8 +284,8 @@ async function renderDashboardView(root) {
           </div>
           ${overallLimit > 0 ? `
             <div class="space-y-1">
-              <div class="pp-progress-track h-1.5"><div class="h-full rounded-full ${budgetPct >= 100 ? 'bg-rose-500' : budgetPct >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${budgetPct}%"></div></div>
-              <div class="pp-num text-[11px] text-slate-400 truncate">${summary.budgetUsedPercent}% of ${fmtINR(overallLimit)} (${esc(summary.monthKey)})</div>
+              <div class="pp-progress-track h-1.5"><div class="pp-bar-grow h-full rounded-full ${budgetPct >= 100 ? 'bg-rose-500' : budgetPct >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${budgetPct}%"></div></div>
+              <div class="pp-num text-[11px] text-slate-400 truncate">${summary.budgetUsedPercent}% of ${fmtINR(overallLimit)}${forecastMonthPaise > 0 ? ` · Pace: ${fmtINR(forecastMonthPaise)}` : ''}</div>
             </div>
           ` : `<button type="button" class="text-left text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline" data-nav="budgets">Set monthly budget →</button>`}
         </div>
@@ -291,6 +323,64 @@ async function renderDashboardView(root) {
             <div><div class="text-[11px] text-slate-400">Period Out</div><strong class="pp-num">${fmtINR(summary.netSpentPaise)}</strong></div>
             <div><div class="text-[11px] text-slate-400">Net Flow</div><strong class="pp-num ${summary.netCashFlowPaise >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${fmtINR(summary.netCashFlowPaise)}</strong></div>
           </div>
+        </div>
+      </div>
+
+      <!-- Upcoming Transactions & Category Breakdown -->
+      <div class="grid gap-4 lg:grid-cols-2">
+        <div class="pp-card space-y-3 p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold tracking-tight">Upcoming Transactions</h3>
+            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="upcoming">Manage</button>
+          </div>
+          ${upcoming.length === 0 ? `
+            <div class="py-3 space-y-2 text-xs text-slate-400">
+              <div>No recurring bills scheduled yet.</div>
+              <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" data-nav="upcoming">+ Schedule bill</button>
+            </div>
+          ` : `
+            <div class="divide-y divide-slate-200/80 dark:divide-slate-800/80 text-xs">
+              ${upcoming.map((u) => `
+                <div class="flex items-center justify-between gap-2 py-2.5">
+                  <div class="min-w-0">
+                    <div class="font-medium truncate">${esc(u.title)}</div>
+                    <div class="pp-num text-[11px] text-slate-400">Due ${esc(u.next_due_date)} · ${esc(u.cadence)}</div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <strong class="pp-num">${fmtINR(u.amount_paise)}</strong>
+                    <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" data-dash-pay="${u.id}">Paid</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+
+        <div class="pp-card space-y-3 p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold tracking-tight">Spending by Category</h3>
+            <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" data-nav="calendar">Calendar</button>
+          </div>
+          ${topCats.length === 0 ? `
+            <div class="py-3 text-xs text-slate-400">Category breakdown appears once expenses are added.</div>
+          ` : `
+            <div class="space-y-3">
+              ${topCats.map((c) => {
+                const w = Math.max(4, Math.round(((Number(c.totalPaise) || 0) / maxCatPaise) * 100));
+                return `
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-medium truncate">${esc(c.name)} <span class="text-slate-400 font-normal">${c.sharePercent}%</span></span>
+                      <strong class="pp-num shrink-0">${fmtINR(c.totalPaise)}</strong>
+                    </div>
+                    <div class="pp-progress-track h-1.5">
+                      <div class="pp-bar-grow h-full rounded-full" style="width:${w}%;background:${esc(c.color || '#0f766e')}"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
         </div>
       </div>
 
@@ -365,6 +455,19 @@ async function renderDashboardView(root) {
     showToast(`Removed ${r.deleted} demo transaction(s)`);
     renderDashboardView(root);
   });
+  root.querySelector('#btn-dash-review')?.addEventListener('click', () => {
+    state.txPresetStatus = 'needs_review';
+    navigateTo('transactions');
+  });
+  root.querySelectorAll('[data-dash-pay]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await api(`/api/v1/recurring/${btn.dataset.dashPay}/record`, { method: 'POST' });
+        showToast(`Recorded! Next due ${res.nextDueDate}`);
+        renderDashboardView(root);
+      } catch (err) { showToast(err.message, true); }
+    });
+  });
   root.querySelectorAll('[data-nav]').forEach((el) => {
     el.addEventListener('click', () => navigateTo(el.dataset.nav));
   });
@@ -373,7 +476,8 @@ async function renderDashboardView(root) {
 // --- TRANSACTIONS LIST VIEW ---
 async function renderTransactionsView(root) {
   root.innerHTML = `<div class="skeleton h-48"></div>`;
-  const filters = { q: '', type: '', categoryId: '', paymentMethod: '', page: 1 };
+  const filters = { q: '', type: '', categoryId: '', paymentMethod: '', reconciliationStatus: state.txPresetStatus || '', page: 1 };
+  state.txPresetStatus = '';
 
   const loadList = async () => {
     const qs = new URLSearchParams();
@@ -394,9 +498,13 @@ async function renderTransactionsView(root) {
               <option value="">All Categories</option>
               ${state.categories.map((c) => `<option value="${c.id}" ${filters.categoryId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
             </select>
-            <select id="tx-f-pm" class="pp-input col-span-2 sm:w-36 text-xs">
+            <select id="tx-f-pm" class="pp-input sm:w-36 text-xs">
               <option value="">All Methods</option>
               ${['PhonePe UPI', 'Other UPI', 'Debit Card', 'Credit Card', 'Cash', 'Bank Transfer', 'Wallet', 'Other'].map((m) => `<option value="${m}" ${filters.paymentMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+            <select id="tx-f-status" class="pp-input sm:w-36 text-xs">
+              <option value="">All Status</option>
+              ${[['needs_review', 'Needs Review'], ['possible_duplicate', 'Duplicate'], ['verified', 'Verified'], ['captured', 'Captured']].map(([v, lbl]) => `<option value="${v}" ${filters.reconciliationStatus === v ? 'selected' : ''}>${lbl}</option>`).join('')}
             </select>
             <button type="button" class="pp-btn pp-btn-primary pp-btn-sm" id="tx-f-apply">Apply</button>
             <a class="pp-btn pp-btn-ghost pp-btn-sm" href="/api/v1/reports/export/csv?startDate=2000-01-01&endDate=2099-12-31">Export CSV</a>
@@ -474,6 +582,7 @@ async function renderTransactionsView(root) {
                       <td class="py-3 pr-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">${esc(t.payment_method)}</td>
                       <td class="py-3 pr-3 whitespace-nowrap">
                         <span class="pp-pill ${txStatusPill(t.reconciliation_status)}">${esc(t.reconciliation_status.replace(/_/g, ' '))}</span>
+                        ${t.reconciliation_status === 'needs_review' || t.reconciliation_status === 'possible_duplicate' ? `<button type="button" class="ml-1.5 text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline btn-quick-verify" data-verify-id="${t.id}">Verify</button>` : ''}
                       </td>
                       <td class="py-3 pr-4 text-right whitespace-nowrap pp-num font-semibold ${isCredit ? 'text-emerald-700 dark:text-emerald-400' : ''}">
                         ${isCredit ? '+' : t.type === 'transfer' ? '⇄ ' : ''}${fmtINR(t.amount_paise)}
@@ -501,12 +610,23 @@ async function renderTransactionsView(root) {
       filters.type = root.querySelector('#tx-f-type').value;
       filters.categoryId = root.querySelector('#tx-f-cat').value;
       filters.paymentMethod = root.querySelector('#tx-f-pm').value;
+      filters.reconciliationStatus = root.querySelector('#tx-f-status')?.value || '';
       filters.page = 1;
       loadList();
     });
     root.querySelector('#btn-empty-add')?.addEventListener('click', () => openTxModal());
     root.querySelector('#tx-prev')?.addEventListener('click', () => { filters.page--; loadList(); });
     root.querySelector('#tx-next')?.addEventListener('click', () => { filters.page++; loadList(); });
+    root.querySelectorAll('.btn-quick-verify').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        try {
+          await api(`/api/v1/transactions/${btn.dataset.verifyId}`, { method: 'PUT', body: { reconciliationStatus: 'verified' } });
+          showToast('Marked as verified');
+          loadList();
+        } catch (err) { showToast(err.message, true); }
+      });
+    });
     root.querySelectorAll('.tx-row').forEach((tr) => {
       tr.addEventListener('click', async () => {
         const res = await api(`/api/v1/transactions/${tr.dataset.txId}`);
@@ -725,6 +845,8 @@ async function renderActiveRoute(route) {
   try {
     if (route === 'dashboard') await renderDashboardView(target);
     else if (route === 'transactions' || route === 'transactions/new') await renderTransactionsView(target);
+    else if (route === 'upcoming' || route === 'recurring') await renderUpcomingView(target);
+    else if (route === 'calendar') await renderCalendarView(target);
     else if (route === 'import') await renderImportView(target, refreshAll);
     else if (route === 'budgets') await renderBudgetsView(target);
     else if (route === 'goals') await renderGoalsView(target);
@@ -768,28 +890,71 @@ async function bootstrapUser() {
   if (chatMode) chatMode.textContent = aiRes.geminiConfigured ? 'Assistant Ready · Grounded in ledger' : 'Rule Engine · Grounded in ledger';
 }
 
-// --- AUTH SCREEN WIRING ---
+// --- AUTH SCREEN WIRING (Link-based with smooth directional transitions) ---
+const AUTH_COPY = {
+  login: { title: 'Welcome back', subtitle: 'Sign in to your PaisaPilot ledger' },
+  register: { title: 'Create your account', subtitle: 'Start tracking expenses and budgets in seconds' },
+  reset: { title: 'Reset your password', subtitle: 'Enter your email to generate a reset token' }
+};
+let currentAuthMode = 'login';
+
+function setAuthMode(mode, pushHistory = true) {
+  const clean = AUTH_COPY[mode] ? mode : 'login';
+  const order = { login: 0, register: 1, reset: 2 };
+  const dirClass = order[clean] >= order[currentAuthMode] ? 'pp-auth-in-right' : 'pp-auth-in-left';
+  currentAuthMode = clean;
+
+  const headingWrap = document.getElementById('auth-heading-wrap');
+  document.getElementById('auth-title').textContent = AUTH_COPY[clean].title;
+  document.getElementById('auth-subtitle').textContent = AUTH_COPY[clean].subtitle;
+  if (headingWrap) {
+    headingWrap.classList.remove('pp-auth-in-right', 'pp-auth-in-left');
+    void headingWrap.offsetWidth;
+    headingWrap.classList.add(dirClass);
+  }
+
+  ['login', 'register', 'reset'].forEach((m) => {
+    const form = document.getElementById(`form-${m}`);
+    if (!form) return;
+    const isActive = m === clean;
+    form.classList.toggle('hidden', !isActive);
+    if (isActive) {
+      form.classList.remove('pp-auth-in-right', 'pp-auth-in-left');
+      void form.offsetWidth;
+      form.classList.add(dirClass);
+    }
+  });
+  document.getElementById('auth-alert').classList.add('hidden');
+
+  if (pushHistory) {
+    const urlPath = clean === 'register' ? '/register' : clean === 'reset' ? '/reset' : '/auth';
+    window.history.pushState({ authMode: clean }, '', urlPath);
+  }
+}
+
 function showAuthAlert(msg, isInfo = false) {
   const el = document.getElementById('auth-alert');
   el.textContent = msg;
-  el.className = `rounded-xl backdrop-blur-md px-3.5 py-2.5 text-xs font-medium ${
-    isInfo
-      ? 'pp-alert-info text-sky-700 dark:text-sky-300'
-      : 'pp-alert-danger'
+  el.className = `rounded-lg px-3.5 py-2.5 text-xs font-medium ${
+    isInfo ? 'pp-alert-info' : 'pp-alert-danger'
   }`;
   el.classList.remove('hidden');
 }
 
-document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
+document.querySelectorAll('[data-auth-link]').forEach((a) => {
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    setAuthMode(a.dataset.authLink, true);
+  });
+});
+
+document.querySelectorAll('[data-toggle-pwd]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const tab = btn.dataset.authTab;
-    document.querySelectorAll('[data-auth-tab]').forEach((b) => {
-      b.classList.toggle('active', b === btn);
-    });
-    document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
-    document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
-    document.getElementById('form-reset').classList.toggle('hidden', tab !== 'reset');
-    document.getElementById('auth-alert').classList.add('hidden');
+    const inp = document.getElementById(btn.dataset.togglePwd);
+    if (!inp) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
   });
 });
 
@@ -972,6 +1137,7 @@ document.getElementById('ai-chat-form')?.addEventListener('submit', (e) => {
 window.addEventListener('popstate', () => {
   const pathRoute = window.location.pathname.replace(/^\/+/, '') || 'dashboard';
   if (state.user) navigateTo(pathRoute, false);
+  else setAuthMode(pathRoute === 'register' ? 'register' : pathRoute === 'reset' ? 'reset' : 'login', false);
 });
 
 function dismissLaunchSplash() {
@@ -979,21 +1145,23 @@ function dismissLaunchSplash() {
   if (!splash) return;
   const reduced = document.documentElement.dataset.reducedMotion === 'true'
     || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const delay = reduced ? 0 : 520;
+  const delay = reduced ? 0 : 420;
   setTimeout(() => {
     splash.classList.add('is-leaving');
-    setTimeout(() => splash.remove(), reduced ? 0 : 400);
+    setTimeout(() => splash.remove(), reduced ? 0 : 300);
   }, delay);
 }
 
 // Boot
 (async () => {
   const path = window.location.pathname.replace(/^\/+/, '') || 'dashboard';
+  const authModeFromPath = path === 'register' ? 'register' : path === 'reset' ? 'reset' : 'login';
   try {
-    await enterApp(path === 'auth' ? 'dashboard' : path);
+    await enterApp(path === 'auth' || path === 'register' || path === 'reset' ? 'dashboard' : path);
   } catch {
     document.getElementById('app-shell').classList.add('hidden');
     document.getElementById('auth-shell').classList.remove('hidden');
+    setAuthMode(authModeFromPath, false);
   } finally {
     dismissLaunchSplash();
   }

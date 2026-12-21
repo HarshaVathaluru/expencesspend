@@ -1055,3 +1055,364 @@ export async function renderSettingsView(root, onRefreshAll) {
     } catch (e) { showToast(e.message, true); }
   });
 }
+
+// 15. UPCOMING TRANSACTIONS & RECURRING BILLS
+function diffDaysFromToday(dueDateStr, todayStr) {
+  const [y1, m1, d1] = String(todayStr).split('-').map(Number);
+  const [y2, m2, d2] = String(dueDateStr).split('-').map(Number);
+  return Math.round((Date.UTC(y2, (m2 || 1) - 1, d2 || 1) - Date.UTC(y1, (m1 || 1) - 1, d1 || 1)) / 86400000);
+}
+
+function dueBadge(days) {
+  if (days < 0) return { label: `Overdue ${Math.abs(days)}d`, cls: 'pp-pill-possible_duplicate' };
+  if (days === 0) return { label: 'Due today', cls: 'pp-pill-needs_review' };
+  if (days === 1) return { label: 'Due tomorrow', cls: 'pp-pill-needs_review' };
+  if (days <= 7) return { label: `In ${days} days`, cls: 'pp-pill-captured' };
+  return { label: `In ${days} days`, cls: 'pp-pill-neutral' };
+}
+
+export async function renderUpcomingView(root) {
+  root.innerHTML = `<div class="space-y-4"><div class="grid grid-cols-3 gap-3">${'<div class="skeleton h-20"></div>'.repeat(3)}</div><div class="skeleton h-56"></div></div>`;
+  const data = await api('/api/v1/recurring');
+  const rules = data.recurring || [];
+  const today = getTodayInUserTz();
+
+  let overdueCount = 0;
+  let due7Paise = 0;
+  let monthlyTotalPaise = 0;
+  for (const r of rules) {
+    if (!r.is_active) continue;
+    const days = diffDaysFromToday(r.next_due_date, today);
+    const amt = Number(r.amount_paise) || 0;
+    if (r.type === 'expense') {
+      if (days < 0) overdueCount++;
+      if (days <= 7) due7Paise += amt;
+      if (r.cadence === 'monthly') monthlyTotalPaise += amt;
+      else if (r.cadence === 'weekly') monthlyTotalPaise += amt * 4;
+      else if (r.cadence === 'daily') monthlyTotalPaise += amt * 30;
+      else if (r.cadence === 'yearly') monthlyTotalPaise += Math.round(amt / 12);
+    }
+  }
+
+  root.innerHTML = `
+    <div class="space-y-4">
+      <div class="pp-stagger grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="pp-card p-4">
+          <div class="text-[11px] font-medium text-slate-400">Due within 7 days</div>
+          <div class="pp-num mt-1 text-xl font-semibold tracking-tight">${fmtINR(due7Paise)}</div>
+        </div>
+        <div class="pp-card p-4">
+          <div class="text-[11px] font-medium text-slate-400">Overdue bills</div>
+          <div class="pp-num mt-1 text-xl font-semibold tracking-tight ${overdueCount > 0 ? 'text-rose-600 dark:text-rose-400' : ''}">${overdueCount}</div>
+        </div>
+        <div class="pp-card p-4">
+          <div class="text-[11px] font-medium text-slate-400">Est. monthly recurring</div>
+          <div class="pp-num mt-1 text-xl font-semibold tracking-tight">${fmtINR(monthlyTotalPaise)}</div>
+        </div>
+      </div>
+
+      <div class="pp-card space-y-3 p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold">Add Upcoming Bill or Subscription</h3>
+            <p class="text-[11px] text-slate-400">Email reminders send automatically 1 day before and on the due date.</p>
+          </div>
+        </div>
+        <form id="form-recurring" class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          <label class="pp-label">Title
+            <input type="text" name="title" required placeholder="PG Rent, Netflix, SIP..." class="pp-input">
+          </label>
+          <label class="pp-label">Amount (INR)
+            <input type="number" step="0.01" min="1" name="amount" required placeholder="7000" class="pp-input pp-num">
+          </label>
+          <label class="pp-label">Next Due Date
+            <input type="date" name="nextDueDate" required value="${today}" class="pp-input">
+          </label>
+          <label class="pp-label">Frequency
+            <select name="cadence" class="pp-input">
+              <option value="monthly" selected>Monthly</option>
+              <option value="weekly">Weekly</option>
+              <option value="yearly">Yearly</option>
+              <option value="daily">Daily</option>
+            </select>
+          </label>
+          <label class="pp-label">Type
+            <select name="type" class="pp-input">
+              <option value="expense" selected>Expense / Bill</option>
+              <option value="income">Expected Income</option>
+            </select>
+          </label>
+          <label class="pp-label">Category
+            <select name="categoryId" class="pp-input">
+              ${(state.categories || []).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="pp-label">Payment Method
+            <select name="paymentMethod" class="pp-input">
+              ${['PhonePe UPI', 'Other UPI', 'Bank Transfer', 'Credit Card', 'Debit Card', 'Cash', 'Wallet', 'Other'].map((m) => `<option value="${m}">${m}</option>`).join('')}
+            </select>
+          </label>
+          <div class="flex items-end">
+            <button type="submit" class="pp-btn-primary w-full">Add Recurring</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="pp-card p-0 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="text-sm font-semibold">Scheduled Upcoming Transactions (${rules.length})</h3>
+        </div>
+        ${rules.length === 0 ? `
+          <div class="py-10 px-4 text-center space-y-1">
+            <div class="text-sm font-medium">No upcoming bills yet</div>
+            <div class="text-xs text-slate-400">Add rent, EMIs, subscriptions, or salary above to track due dates and get email reminders.</div>
+          </div>
+        ` : `
+          <div class="divide-y divide-slate-200 dark:divide-slate-800">
+            ${rules.map((r) => {
+              const days = diffDaysFromToday(r.next_due_date, today);
+              const badge = dueBadge(days);
+              const isInc = r.type === 'income';
+              return `
+                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-500/5 transition-colors">
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-semibold">${esc(r.title)}</span>
+                      <span class="pp-pill ${badge.cls}">${badge.label}</span>
+                      <span class="pp-pill pp-pill-neutral capitalize">${esc(r.cadence)}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 flex flex-wrap gap-x-2 gap-y-0.5">
+                      <span class="pp-num">Due ${esc(r.next_due_date)}</span>
+                      <span>·</span>
+                      <span>${esc(r.category_name || 'Uncategorized')}</span>
+                      <span>·</span>
+                      <span>${esc(r.payment_method)}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                    <strong class="pp-num text-sm font-semibold ${isInc ? 'text-emerald-700 dark:text-emerald-400' : ''}">${isInc ? '+' : ''}${fmtINR(r.amount_paise)}</strong>
+                    <button type="button" class="pp-btn-secondary pp-btn-sm" data-rec-pay="${r.id}">${isInc ? 'Mark Received' : 'Mark Paid'}</button>
+                    <button type="button" class="pp-btn-ghost pp-btn-sm px-2.5 text-rose-500" data-rec-del="${r.id}" aria-label="Delete">&times;</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+
+  root.querySelector('#form-recurring')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      await api('/api/v1/recurring', {
+        method: 'POST',
+        body: {
+          title: fd.get('title'),
+          merchant: fd.get('title'),
+          amount: fd.get('amount'),
+          nextDueDate: fd.get('nextDueDate'),
+          cadence: fd.get('cadence'),
+          type: fd.get('type'),
+          categoryId: fd.get('categoryId'),
+          paymentMethod: fd.get('paymentMethod')
+        }
+      });
+      showToast('Upcoming transaction scheduled');
+      renderUpcomingView(root);
+    } catch (err) { showToast(err.message, true); }
+  });
+
+  root.querySelectorAll('[data-rec-pay]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      try {
+        const res = await api(`/api/v1/recurring/${b.dataset.recPay}/record`, { method: 'POST' });
+        showToast(`Recorded! Next due ${res.nextDueDate}`);
+        renderUpcomingView(root);
+      } catch (err) { showToast(err.message, true); }
+    });
+  });
+
+  root.querySelectorAll('[data-rec-del]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      if (!confirm('Remove this upcoming transaction?')) return;
+      await api(`/api/v1/recurring/${b.dataset.recDel}`, { method: 'DELETE' });
+      showToast('Removed');
+      renderUpcomingView(root);
+    });
+  });
+}
+
+// 16. SPENDING CALENDAR HEATMAP
+export async function renderCalendarView(root) {
+  let activeMonth = state.monthKey || getTodayInUserTz().slice(0, 7);
+  let selectedDate = getTodayInUserTz().startsWith(activeMonth) ? getTodayInUserTz() : `${activeMonth}-01`;
+
+  const loadMonth = async () => {
+    root.innerHTML = `<div class="skeleton h-80"></div>`;
+    const [yr, mo] = activeMonth.split('-').map(Number);
+    const daysInMonth = new Date(yr, mo, 0).getDate();
+    const startDate = `${activeMonth}-01`;
+    const endDate = `${activeMonth}-${String(daysInMonth).padStart(2, '0')}`;
+    const [txRes, recRes] = await Promise.all([
+      api(`/api/v1/transactions?startDate=${startDate}&endDate=${endDate}&limit=200`),
+      api('/api/v1/recurring')
+    ]);
+
+    const txByDay = new Map();
+    const spendByDay = new Map();
+    for (const t of txRes.items || []) {
+      if (!txByDay.has(t.local_date)) txByDay.set(t.local_date, []);
+      txByDay.get(t.local_date).push(t);
+      if (t.type === 'expense') spendByDay.set(t.local_date, (spendByDay.get(t.local_date) || 0) + Number(t.amount_paise || 0));
+    }
+    const billsByDay = new Map();
+    for (const r of recRes.recurring || []) {
+      if (!r.is_active || !String(r.next_due_date || '').startsWith(activeMonth)) continue;
+      if (!billsByDay.has(r.next_due_date)) billsByDay.set(r.next_due_date, []);
+      billsByDay.get(r.next_due_date).push(r);
+    }
+
+    const maxSpend = Math.max(...Array.from(spendByDay.values()), 1);
+    const heatClass = (paise) => {
+      if (!paise) return 'pp-heat-0';
+      const ratio = paise / maxSpend;
+      if (ratio >= 0.75) return 'pp-heat-4';
+      if (ratio >= 0.45) return 'pp-heat-3';
+      if (ratio >= 0.2) return 'pp-heat-2';
+      return 'pp-heat-1';
+    };
+
+    const firstWeekday = (new Date(Date.UTC(yr, mo - 1, 1)).getUTCDay() + 6) % 7; // Mon=0
+    const monthLabel = new Date(Date.UTC(yr, mo - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const monthTotal = Array.from(spendByDay.values()).reduce((a, b) => a + b, 0);
+
+    const draw = () => {
+      const dayTxs = txByDay.get(selectedDate) || [];
+      const dayBills = billsByDay.get(selectedDate) || [];
+      const daySpend = spendByDay.get(selectedDate) || 0;
+
+      root.innerHTML = `
+        <div class="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+          <div class="pp-card p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm sm:text-base font-semibold tracking-tight">${esc(monthLabel)}</h3>
+                <div class="pp-num text-[11px] text-slate-400">Month expenses: ${fmtINR(monthTotal)}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="pp-btn-ghost pp-btn-sm px-2.5" id="cal-prev" aria-label="Previous month">&larr;</button>
+                <button type="button" class="pp-btn-ghost pp-btn-sm px-2.5" id="cal-next" aria-label="Next month">&rarr;</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<div>${d}</div>`).join('')}
+            </div>
+
+            <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+              ${'<div class="min-h-[60px] sm:min-h-[76px]"></div>'.repeat(firstWeekday)}
+              ${Array.from({ length: daysInMonth }, (_, idx) => {
+                const day = idx + 1;
+                const ymd = `${activeMonth}-${String(day).padStart(2, '0')}`;
+                const sp = spendByDay.get(ymd) || 0;
+                const hasBill = (billsByDay.get(ymd) || []).length > 0;
+                const isSel = ymd === selectedDate;
+                return `
+                  <button type="button" class="pp-cal-cell ${heatClass(sp)} ${isSel ? 'is-selected' : ''}" data-cal-day="${ymd}">
+                    <div class="flex items-center justify-between w-full">
+                      <span class="pp-num text-[11px] font-semibold">${day}</span>
+                      ${hasBill ? `<span class="h-1.5 w-1.5 rounded-full bg-amber-400" title="Upcoming bill due"></span>` : ''}
+                    </div>
+                    ${sp > 0 ? `<div class="pp-num text-[9px] sm:text-[10px] font-medium truncate w-full opacity-90">₹${Math.round(sp / 100)}</div>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-400">
+              <div class="flex items-center gap-1.5">
+                <span>Less</span>
+                <span class="h-3 w-3 rounded border pp-heat-0 inline-block"></span>
+                <span class="h-3 w-3 rounded border pp-heat-1 inline-block"></span>
+                <span class="h-3 w-3 rounded border pp-heat-2 inline-block"></span>
+                <span class="h-3 w-3 rounded border pp-heat-3 inline-block"></span>
+                <span class="h-3 w-3 rounded border pp-heat-4 inline-block"></span>
+                <span>More</span>
+              </div>
+              <div class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400 inline-block"></span><span>Upcoming bill due</span></div>
+            </div>
+          </div>
+
+          <div class="pp-card p-4 sm:p-5 space-y-4 h-fit">
+            <div class="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs text-slate-400">Selected day</div>
+                <h4 class="pp-num text-base font-semibold">${esc(selectedDate)}</h4>
+              </div>
+              <div class="pp-num text-sm font-semibold">${fmtINR(daySpend)}</div>
+            </div>
+
+            ${dayBills.length ? `
+              <div class="space-y-2">
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">Bills due</div>
+                ${dayBills.map((b) => `
+                  <div class="pp-surface-sub px-3 py-2 flex items-center justify-between text-xs">
+                    <span class="font-medium">${esc(b.title)}</span>
+                    <strong class="pp-num">${fmtINR(b.amount_paise)}</strong>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <div class="space-y-2">
+              <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Transactions (${dayTxs.length})</div>
+              ${dayTxs.length === 0 ? `<div class="text-xs text-slate-400 py-2">No transactions recorded on this day.</div>` : `
+                <div class="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+                  ${dayTxs.map((t) => {
+                    const isCredit = t.type === 'income' || t.type === 'refund';
+                    return `
+                      <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                          <div class="font-medium truncate">${esc(t.merchant)}</div>
+                          <div class="text-[11px] text-slate-400">${esc(t.category_name || 'Uncategorized')} · ${esc(t.payment_method)}</div>
+                        </div>
+                        <strong class="pp-num shrink-0 ${isCredit ? 'text-emerald-700 dark:text-emerald-400' : ''}">${isCredit ? '+' : ''}${fmtINR(t.amount_paise)}</strong>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+
+      root.querySelector('#cal-prev')?.addEventListener('click', () => {
+        const py = mo === 1 ? yr - 1 : yr;
+        const pm = mo === 1 ? 12 : mo - 1;
+        activeMonth = `${py}-${String(pm).padStart(2, '0')}`;
+        selectedDate = `${activeMonth}-01`;
+        loadMonth();
+      });
+      root.querySelector('#cal-next')?.addEventListener('click', () => {
+        const ny = mo === 12 ? yr + 1 : yr;
+        const nm = mo === 12 ? 1 : mo + 1;
+        activeMonth = `${ny}-${String(nm).padStart(2, '0')}`;
+        selectedDate = `${activeMonth}-01`;
+        loadMonth();
+      });
+      root.querySelectorAll('[data-cal-day]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedDate = btn.dataset.calDay;
+          draw();
+        });
+      });
+    };
+    draw();
+  };
+
+  await loadMonth();
+}
