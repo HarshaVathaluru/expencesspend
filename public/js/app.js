@@ -167,24 +167,24 @@ async function renderDashboardView(root) {
 
       <!-- 4 Core KPIs -->
       <div class="pp-stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div class="pp-card pp-card-interactive p-3.5 sm:p-4">
+        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
           <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Spent Today</div>
-          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight" id="kpi-today">₹0.00</div>
+          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight truncate" id="kpi-today">₹0.00</div>
           <div class="pp-num mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">${esc(summary.todayDate)} · 7d: ${fmtINR(summary.weekSpentPaise)}</div>
         </div>
-        <div class="pp-card pp-card-interactive p-3.5 sm:p-4">
+        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
           <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Period Net Spent</div>
-          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight" id="kpi-month">₹0.00</div>
+          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight truncate" id="kpi-month">₹0.00</div>
           <div class="pp-num mt-0.5 text-[11px] truncate ${summary.deltaPaise > 0 ? 'text-rose-500 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">${summary.deltaPaise >= 0 ? '+' : ''}${fmtINR(summary.deltaPaise)} (${summary.deltaPercent}%)</div>
         </div>
-        <div class="pp-card pp-card-interactive p-3.5 sm:p-4">
+        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
           <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Income</div>
-          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400" id="kpi-income">₹0.00</div>
+          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 truncate" id="kpi-income">₹0.00</div>
           <div class="pp-num mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">Net flow: ${fmtINR(summary.netCashFlowPaise)}</div>
         </div>
-        <div class="pp-card pp-card-interactive p-3.5 sm:p-4">
+        <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4">
           <div class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Budget Remaining</div>
-          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight ${budgetRemain !== null && budgetRemain < 0 ? 'text-rose-500 dark:text-rose-400' : ''}" id="kpi-budget">${budgetRemain !== null ? '₹0.00' : 'Not set'}</div>
+          <div class="pp-num mt-1 text-lg sm:text-2xl font-bold tracking-tight truncate ${budgetRemain !== null && budgetRemain < 0 ? 'text-rose-500 dark:text-rose-400' : ''}" id="kpi-budget">${budgetRemain !== null ? '₹0.00' : 'Not set'}</div>
           <div class="pp-num mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">${summary.overallBudgetPaise > 0 ? `${summary.budgetUsedPercent}% of ${fmtINR(summary.overallBudgetPaise)}` : '<button type="button" class="text-teal-700 dark:text-emerald-400 hover:underline" data-nav="budgets">Set monthly budget</button>'}</div>
         </div>
       </div>
