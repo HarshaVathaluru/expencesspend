@@ -317,6 +317,15 @@ test('8. Payment image preview, 4-day summary cadence, and immediate budget exce
     [userIdA]
   );
   assert.equal(afterSecondTx.length, 1, 'Second expense on same day must not send a second budget alert');
+
+  // 8g. AI assistant answers "what was yesterday spend" accurately (not full monthly total)
+  const yRes = await agentA.post('/api/v1/ai/ask').send({ question: 'what was yesterday spend', monthKey: activeMonth });
+  assert.equal(yRes.status, 200);
+  assert.ok(yRes.body.answer.toLowerCase().includes('yesterday'), 'AI answer should directly address yesterday');
+  if (prevDay && prevDay !== today) {
+    assert.ok(yRes.body.answer.includes('200.00'), 'AI answer should report exact yesterday spend (200.00)');
+  }
+  assert.notEqual(yRes.body.source, 'deterministic_summary', 'Should not expose raw deterministic_summary label');
 });
 
 test('9. User custom categories CRUD and auto-creation during CSV upload', async () => {

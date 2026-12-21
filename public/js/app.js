@@ -1098,7 +1098,12 @@ async function askAiChat(question) {
   try {
     const res = await api('/api/v1/ai/ask', { method: 'POST', body: { question: q, monthKey } });
     if (pending) {
-      pending.innerHTML = `<div class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-sky-600 dark:text-sky-400">${esc(res.source)}</div><div class="whitespace-pre-line">${esc(res.answer)}</div>`;
+      const label = {
+        gemini_ai: 'AI Assistant',
+        ledger_answer: 'From your ledger',
+        policy_guardrail: 'Notice'
+      }[res.source] || 'Assistant';
+      pending.innerHTML = `<div class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-400">${esc(label)}</div><div class="whitespace-pre-line">${esc(res.answer)}</div>`;
     }
   } catch (err) {
     if (pending) pending.textContent = err.message;
