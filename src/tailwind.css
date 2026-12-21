@@ -675,6 +675,59 @@
   color: #f9fafb;
   border: 1px solid #252a34;
   box-shadow: var(--pp-shadow-md);
+  left: 50%;
+  top: 1.25rem;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.pp-toast-in {
+  animation: ppToastIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ppToastIn {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* Pure Centered In-App Confirmation / Prompt Overlay */
+.pp-center-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgba(16, 24, 40, 0.52);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: ppOverlayIn 160ms ease-out both;
+}
+
+.pp-center-overlay.is-leaving {
+  opacity: 0;
+  transition: opacity 140ms ease-in;
+}
+
+.pp-center-card {
+  width: min(400px, calc(100vw - 2rem));
+  background-color: var(--pp-surface);
+  color: var(--pp-text);
+  border: 1px solid var(--pp-border);
+  box-shadow: var(--pp-shadow-lg);
+  @apply rounded-2xl p-5 sm:p-6 space-y-4;
+  animation: ppCenterCardIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ppOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ppCenterCardIn {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 [data-theme="dark"] #global-toast {

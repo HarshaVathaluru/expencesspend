@@ -1,4 +1,4 @@
-import { api, state, esc, fmtINR, showToast, getTodayInUserTz } from './api.js?v=9';
+import { api, state, esc, fmtINR, showToast, showConfirm, showPrompt, getTodayInUserTz } from './api.js?v=19';
 
 function pillClass(status) {
   const s = String(status || '').toLowerCase();
@@ -631,17 +631,33 @@ export async function renderGoalsView(root) {
 
   root.querySelectorAll('[data-goal-custom]').forEach((b) => {
     b.addEventListener('click', async () => {
-      const val = prompt('Enter INR amount to contribute:');
-      if (!val || Number.isNaN(Number(val))) return;
+      const val = await showPrompt({
+        title: 'Add contribution',
+        message: 'Enter the INR amount to add to this savings goal.',
+        type: 'number',
+        step: '1',
+        min: '1',
+        placeholder: 'e.g. 2500',
+        confirmText: 'Add Amount'
+      });
+      if (!val || Number.isNaN(Number(val)) || Number(val) <= 0) return;
       await api(`/api/v1/goals/${b.dataset.goalCustom}`, { method: 'PATCH', body: { deltaAmount: Number(val), action: 'add' } });
+      showToast('Contribution added');
       renderGoalsView(root);
     });
   });
 
   root.querySelectorAll('[data-goal-del]').forEach((b) => {
     b.addEventListener('click', async () => {
-      if (!confirm('Delete this savings goal?')) return;
+      const ok = await showConfirm({
+        title: 'Delete savings goal?',
+        message: 'This goal and its progress will be removed.',
+        confirmText: 'Delete',
+        danger: true
+      });
+      if (!ok) return;
       await api(`/api/v1/goals/${b.dataset.goalDel}`, { method: 'DELETE' });
+      showToast('Goal deleted');
       renderGoalsView(root);
     });
   });
@@ -1048,7 +1064,13 @@ export async function renderSettingsView(root, onRefreshAll) {
   root.querySelector('#btn-del-acct').addEventListener('click', async () => {
     const password = root.querySelector('#del-acct-pwd').value;
     if (!password) return showToast('Enter your password to confirm deletion', true);
-    if (!confirm('Permanently delete your account and all financial records? This cannot be undone.')) return;
+    const ok = await showConfirm({
+      title: 'Delete account permanently?',
+      message: 'All transactions, budgets, goals, and settings will be deleted. This cannot be undone.',
+      confirmText: 'Delete Account',
+      danger: true
+    });
+    if (!ok) return;
     try {
       await api('/api/v1/auth/account', { method: 'DELETE', body: { password } });
       window.location.href = '/auth';
@@ -1280,7 +1302,13 @@ export async function renderUpcomingView(root) {
 
   root.querySelectorAll('[data-rec-del]').forEach((b) => {
     b.addEventListener('click', async () => {
-      if (!confirm('Remove this upcoming transaction?')) return;
+      const ok = await showConfirm({
+        title: 'Remove upcoming transaction?',
+        message: 'This scheduled bill will be removed. Already recorded payments stay in Transactions.',
+        confirmText: 'Remove',
+        danger: true
+      });
+      if (!ok) return;
       await api(`/api/v1/recurring/${b.dataset.recDel}`, { method: 'DELETE' });
       showToast('Removed');
       renderUpcomingView(root);

@@ -1,4 +1,4 @@
-import { api, state, esc, fmtINR, animateCountUp, showToast, getTodayInUserTz } from './api.js?v=9';
+import { api, state, esc, fmtINR, animateCountUp, showToast, showConfirm, getTodayInUserTz } from './api.js?v=19';
 import { mountDashboardHero3D, mountCategoryExplorer3D, cleanupAllScenes } from './scenes3d.js?v=9';
 import {
   renderImportView,
@@ -9,7 +9,7 @@ import {
   renderSettingsView,
   renderUpcomingView,
   renderCalendarView
-} from './views-extra.js?v=18';
+} from './views-extra.js?v=19';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
@@ -819,7 +819,14 @@ txForm.addEventListener('submit', async (e) => {
 
 document.getElementById('btn-delete-tx').addEventListener('click', async () => {
   const id = document.getElementById('tx-id').value;
-  if (!id || !confirm('Delete this transaction permanently?')) return;
+  if (!id) return;
+  const ok = await showConfirm({
+    title: 'Delete transaction?',
+    message: 'This transaction will be permanently removed from your ledger.',
+    confirmText: 'Delete',
+    danger: true
+  });
+  if (!ok) return;
   await api(`/api/v1/transactions/${id}`, { method: 'DELETE' });
   txModal.close();
   showToast('Transaction deleted');

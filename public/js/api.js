@@ -65,10 +65,87 @@ export function showToast(msg, isError = false) {
   const el = document.getElementById('global-toast');
   if (!el) return;
   el.textContent = msg;
-  el.style.borderColor = isError ? 'var(--danger)' : 'var(--accent)';
+  el.style.borderColor = isError ? 'var(--pp-danger)' : 'var(--pp-accent)';
   el.classList.remove('hidden');
+  el.classList.remove('pp-toast-in');
+  void el.offsetWidth;
+  el.classList.add('pp-toast-in');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+}
+
+function mountCenteredModal({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', danger = false, inputConfig = null }) {
+  return new Promise((resolve) => {
+    const existing = document.getElementById('pp-center-modal');
+    if (existing) existing.remove();
+
+    const wrap = document.createElement('div');
+    wrap.id = 'pp-center-modal';
+    wrap.className = 'pp-center-overlay';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.innerHTML = `
+      <div class="pp-center-card">
+        <div class="space-y-1.5">
+          <h3 class="text-sm sm:text-base font-semibold tracking-tight">${esc(title)}</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${esc(message)}</p>
+        </div>
+        ${inputConfig ? `
+          <input id="pp-center-input" type="${esc(inputConfig.type || 'text')}" ${inputConfig.step ? `step="${esc(inputConfig.step)}"` : ''} ${inputConfig.min ? `min="${esc(inputConfig.min)}"` : ''} placeholder="${esc(inputConfig.placeholder || '')}" value="${esc(inputConfig.defaultValue || '')}" class="pp-input mt-1">
+        ` : ''}
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="pp-center-cancel" class="pp-btn-ghost pp-btn-sm">${esc(cancelText)}</button>
+          <button type="button" id="pp-center-ok" class="${danger ? 'pp-btn-danger' : 'pp-btn-primary'} pp-btn-sm">${esc(confirmText)}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+
+    const inputEl = wrap.querySelector('#pp-center-input');
+    const okBtn = wrap.querySelector('#pp-center-ok');
+    const cancelBtn = wrap.querySelector('#pp-center-cancel');
+    if (inputEl) {
+      setTimeout(() => { inputEl.focus(); inputEl.select(); }, 20);
+    } else {
+      setTimeout(() => okBtn?.focus(), 20);
+    }
+
+    const close = (result) => {
+      document.removeEventListener('keydown', onKey);
+      wrap.classList.add('is-leaving');
+      setTimeout(() => wrap.remove(), 140);
+      resolve(result);
+    };
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(inputConfig ? null : false); }
+      if (e.key === 'Enter' && inputEl && document.activeElement === inputEl) {
+        e.preventDefault();
+        close(inputEl.value);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+
+    cancelBtn?.addEventListener('click', () => close(inputConfig ? null : false));
+    okBtn?.addEventListener('click', () => close(inputConfig ? (inputEl?.value ?? '') : true));
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap) close(inputConfig ? null : false);
+    });
+  });
+}
+
+export function showConfirm({ title = 'Please confirm', message = 'Are you sure?', confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
+  return mountCenteredModal({ title, message, confirmText, cancelText, danger });
+}
+
+export function showPrompt({ title = 'Enter value', message = '', placeholder = '', type = 'text', step = '', min = '', defaultValue = '', confirmText = 'Continue', cancelText = 'Cancel' }) {
+  return mountCenteredModal({
+    title,
+    message,
+    confirmText,
+    cancelText,
+    inputConfig: { type, step, min, placeholder, defaultValue }
+  });
 }
 
 export async function api(path, options = {}) {
