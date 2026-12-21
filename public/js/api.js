@@ -79,12 +79,12 @@ function mountCenteredModal({ title, message, confirmText = 'Confirm', cancelTex
     const existing = document.getElementById('pp-center-modal');
     if (existing) existing.remove();
 
-    const wrap = document.createElement('div');
-    wrap.id = 'pp-center-modal';
-    wrap.className = 'pp-center-overlay';
-    wrap.setAttribute('role', 'dialog');
-    wrap.setAttribute('aria-modal', 'true');
-    wrap.innerHTML = `
+    // Use native <dialog> + showModal() so it ALWAYS stacks above #tx-modal in the browser top layer
+    const dlg = document.createElement('dialog');
+    dlg.id = 'pp-center-modal';
+    dlg.className = 'pp-center-dialog';
+    dlg.setAttribute('aria-modal', 'true');
+    dlg.innerHTML = `
       <div class="pp-center-card">
         <div class="space-y-1.5">
           <h3 class="text-sm sm:text-base font-semibold tracking-tight">${esc(title)}</h3>
@@ -99,37 +99,44 @@ function mountCenteredModal({ title, message, confirmText = 'Confirm', cancelTex
         </div>
       </div>
     `;
-    document.body.appendChild(wrap);
+    document.body.appendChild(dlg);
+    dlg.showModal();
 
-    const inputEl = wrap.querySelector('#pp-center-input');
-    const okBtn = wrap.querySelector('#pp-center-ok');
-    const cancelBtn = wrap.querySelector('#pp-center-cancel');
+    const inputEl = dlg.querySelector('#pp-center-input');
+    const okBtn = dlg.querySelector('#pp-center-ok');
+    const cancelBtn = dlg.querySelector('#pp-center-cancel');
     if (inputEl) {
       setTimeout(() => { inputEl.focus(); inputEl.select(); }, 20);
     } else {
       setTimeout(() => okBtn?.focus(), 20);
     }
 
+    let settled = false;
     const close = (result) => {
-      document.removeEventListener('keydown', onKey);
-      wrap.classList.add('is-leaving');
-      setTimeout(() => wrap.remove(), 140);
-      resolve(result);
+      if (settled) return;
+      settled = true;
+      dlg.classList.add('is-leaving');
+      setTimeout(() => {
+        try { dlg.close(); } catch {}
+        dlg.remove();
+        resolve(result);
+      }, 120);
     };
 
-    const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(inputConfig ? null : false); }
+    dlg.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      close(inputConfig ? null : false);
+    });
+    dlg.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && inputEl && document.activeElement === inputEl) {
         e.preventDefault();
         close(inputEl.value);
       }
-    };
-    document.addEventListener('keydown', onKey);
-
+    });
     cancelBtn?.addEventListener('click', () => close(inputConfig ? null : false));
     okBtn?.addEventListener('click', () => close(inputConfig ? (inputEl?.value ?? '') : true));
-    wrap.addEventListener('click', (e) => {
-      if (e.target === wrap) close(inputConfig ? null : false);
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) close(inputConfig ? null : false);
     });
   });
 }

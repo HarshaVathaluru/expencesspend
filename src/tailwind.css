@@ -420,7 +420,8 @@
     border: 1px solid var(--pp-border);
     box-shadow: var(--pp-shadow-lg);
     width: min(600px, calc(100vw - 1.5rem));
-    max-height: calc(100vh - 2rem);
+    max-height: calc(100vh - 2.5rem);
+    margin: auto;
     overflow-y: auto;
     @apply rounded-2xl p-0 opacity-0 translate-y-2 transition-all duration-150;
   }
@@ -690,24 +691,27 @@
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
-/* Pure Centered In-App Confirmation / Prompt Overlay */
-.pp-center-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  background-color: rgba(16, 24, 40, 0.52);
+/* Pure Centered In-App Confirmation / Prompt Dialog (native top-layer <dialog>) */
+.pp-center-dialog {
+  padding: 0;
+  margin: auto;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  max-width: none;
+  max-height: none;
+}
+
+.pp-center-dialog::backdrop {
+  background-color: rgba(16, 24, 40, 0.56);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   animation: ppOverlayIn 160ms ease-out both;
 }
 
-.pp-center-overlay.is-leaving {
+.pp-center-dialog.is-leaving {
   opacity: 0;
-  transition: opacity 140ms ease-in;
+  transition: opacity 120ms ease-in;
 }
 
 .pp-center-card {

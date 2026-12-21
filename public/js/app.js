@@ -1,4 +1,4 @@
-import { api, state, esc, fmtINR, animateCountUp, showToast, showConfirm, getTodayInUserTz } from './api.js?v=19';
+import { api, state, esc, fmtINR, animateCountUp, showToast, showConfirm, getTodayInUserTz } from './api.js?v=20';
 import { mountDashboardHero3D, mountCategoryExplorer3D, cleanupAllScenes } from './scenes3d.js?v=9';
 import {
   renderImportView,
@@ -9,7 +9,7 @@ import {
   renderSettingsView,
   renderUpcomingView,
   renderCalendarView
-} from './views-extra.js?v=19';
+} from './views-extra.js?v=20';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
