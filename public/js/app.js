@@ -7,7 +7,7 @@ import {
   renderReportsView,
   renderEmailSettingsView,
   renderSettingsView
-} from './views-extra.js?v=11';
+} from './views-extra.js?v=12';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
@@ -353,7 +353,7 @@ async function renderTransactionsView(root) {
                         <span class="pp-pill ${txStatusPill(t.reconciliation_status)}">${esc(t.reconciliation_status)}</span>
                       </td>
                       <td class="py-2.5 text-right font-bold ${t.type === 'income' || t.type === 'refund' ? 'text-emerald-400' : ''}">
-                        ${t.type === 'income' ? '+' : t.type === 'transfer' ? '⇄ ' : ''}${fmtINR(t.amount_paise)}
+                        ${t.type === 'income' || t.type === 'refund' ? '+' : t.type === 'transfer' ? '⇄ ' : ''}${fmtINR(t.amount_paise)}
                       </td>
                     </tr>
                   `).join('')}

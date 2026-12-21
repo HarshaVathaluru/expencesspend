@@ -159,7 +159,7 @@ export async function renderImportView(root, onRefreshAll) {
                             ${['expense', 'income', 'transfer', 'refund'].map((tp) => `<option value="${tp}" ${d.type === tp ? 'selected' : ''}>${tp}</option>`).join('')}
                           </select>
                         </label>
-                        <label class="pp-label">Date
+                        <label class="pp-label">Date ${d.dateMissing ? `<span class="text-[10px] text-amber-400">(Verify date)</span>` : ''}
                           <input type="date" data-field="localDate" value="${esc(d.localDate || getTodayInUserTz())}" class="pp-input mt-1 text-xs">
                         </label>
                         <label class="pp-label">Payment Method
@@ -249,6 +249,8 @@ export async function renderImportView(root, onRefreshAll) {
             showToast(`Detected ${imageDrafts.length} payments in screenshot${autoCats.length ? ` · Added: ${autoCats.join(', ')}` : ''}`);
           } else if (autoCats.length) {
             showToast(`Auto-added category: ${autoCats.join(', ')}`);
+          } else if (!res.detected) {
+            showToast('Could not auto-read payments from image — please fill details manually', true);
           }
           render();
         } else {
