@@ -14,7 +14,7 @@ export async function renderImportView(root, onRefreshAll) {
   root.innerHTML = `<div class="skeleton h-40"></div>`;
   const batchesRes = await api('/api/v1/ingestion/batches');
   let previewData = null;
-  let imageDraft = null;
+  let imageDrafts = [];
   let imageFile = null;
   let imagePreviewUrl = null;
 
@@ -23,6 +23,33 @@ export async function renderImportView(root, onRefreshAll) {
       URL.revokeObjectURL(imagePreviewUrl);
       imagePreviewUrl = null;
     }
+  };
+
+  const getSelectedStats = () => {
+    let count = 0;
+    let total = 0;
+    for (const d of imageDrafts) {
+      if (d.selected !== false) {
+        count++;
+        const n = Number(d.amountRupees);
+        if (!Number.isNaN(n) && n > 0) total += n;
+      }
+    }
+    return { count, total };
+  };
+
+  const syncDraftFromRow = (rowEl, idx) => {
+    const d = imageDrafts[idx];
+    if (!d || !rowEl) return;
+    d.selected = rowEl.querySelector('.img-row-select')?.checked !== false;
+    d.amountRupees = rowEl.querySelector('[data-field="amount"]')?.value ?? d.amountRupees;
+    d.merchant = rowEl.querySelector('[data-field="merchant"]')?.value ?? d.merchant;
+    d.type = rowEl.querySelector('[data-field="type"]')?.value ?? d.type;
+    d.paymentMethod = rowEl.querySelector('[data-field="paymentMethod"]')?.value ?? d.paymentMethod;
+    d.categoryId = rowEl.querySelector('[data-field="categoryId"]')?.value ?? d.categoryId;
+    d.localDate = rowEl.querySelector('[data-field="localDate"]')?.value ?? d.localDate;
+    d.reference = rowEl.querySelector('[data-field="referenceId"]')?.value ?? d.reference;
+    d.notes = rowEl.querySelector('[data-field="notes"]')?.value ?? d.notes;
   };
 
   const render = () => {
@@ -75,67 +102,95 @@ export async function renderImportView(root, onRefreshAll) {
           </div>
         </div>
 
-        ${imageDraft ? `
+        ${imageDrafts.length > 0 ? (() => {
+          const detectedAny = imageDrafts.some((d) => d.detected);
+          const stats = getSelectedStats();
+          return `
           <div class="pp-card space-y-4 p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-semibold">Detected Payment Details</h3>
-                <p class="text-xs text-slate-400">${imageDraft.detected ? 'Payment details detected from image. Review or adjust before saving.' : 'Image attached. Enter or confirm payment details below.'}</p>
+                <h3 class="text-sm font-semibold">Detected Payments (${imageDrafts.length})</h3>
+                <p class="text-xs text-slate-400">${detectedAny ? `Found ${imageDrafts.length} payment(s) in this screenshot. Review, uncheck any you want to skip, or edit before saving all.` : 'Image attached. Enter or confirm payment details below.'}</p>
               </div>
-              <span class="pp-pill ${imageDraft.detected ? 'pp-pill-verified' : 'pp-pill-needs_review'}">
-                ${imageDraft.detected ? 'Auto-Detected' : 'Manual Review'}
-              </span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-img-add-row">+ Add Row</button>
+                <span class="pp-pill ${detectedAny ? 'pp-pill-verified' : 'pp-pill-needs_review'}">
+                  ${detectedAny ? `${imageDrafts.length} Auto-Detected` : 'Manual Review'}
+                </span>
+              </div>
             </div>
-            <div class="grid gap-4 md:grid-cols-[200px_1fr]">
-              <div class="pp-surface-sub p-2 flex items-center justify-center">
-                ${imagePreviewUrl ? `<img src="${imagePreviewUrl}" alt="Uploaded payment receipt" class="max-h-56 w-auto rounded-lg object-contain">` : ''}
+            <div class="grid gap-4 lg:grid-cols-[220px_1fr]">
+              <div class="pp-surface-sub p-2 flex flex-col items-center justify-start gap-2">
+                ${imagePreviewUrl ? `<img src="${imagePreviewUrl}" alt="Uploaded payment screenshot" class="max-h-72 w-auto rounded-lg object-contain">` : ''}
+                <div class="text-[11px] text-slate-400 text-center">Selected: <strong id="img-sel-count">${stats.count}</strong> · Total: <strong id="img-sel-total">₹${stats.total.toFixed(2)}</strong></div>
               </div>
-              <form id="form-img-tx" class="grid gap-3 sm:grid-cols-2">
-                <label class="pp-label">Amount (INR)
-                  <input type="number" step="0.01" min="0.01" name="amount" required value="${esc(imageDraft.amountRupees || '')}" class="pp-input mt-1">
-                </label>
-                <label class="pp-label">Merchant / Payee
-                  <input type="text" name="merchant" required value="${esc(imageDraft.merchant || '')}" placeholder="e.g. Swiggy, Zomato" class="pp-input mt-1">
-                </label>
-                <label class="pp-label">Type
-                  <select name="type" class="pp-input mt-1">
-                    ${['expense', 'income', 'transfer', 'refund'].map((tp) => `<option value="${tp}" ${imageDraft.type === tp ? 'selected' : ''}>${tp}</option>`).join('')}
-                  </select>
-                </label>
-                <label class="pp-label">Payment Method
-                  <select name="paymentMethod" class="pp-input mt-1">
-                    ${paymentMethods.map((m) => `<option value="${m}" ${imageDraft.paymentMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
-                  </select>
-                </label>
-                <label class="pp-label">Category ${imageDraft.autoCreatedCategory ? `<span class="ml-1 text-[10px] text-emerald-400">(Auto-added)</span>` : ''}
-                  <div class="mt-1 flex gap-1.5">
-                    <select name="categoryId" id="img-tx-cat" class="pp-input flex-1">
-                      ${(state.categories || []).map((c) => `<option value="${c.id}" ${imageDraft.categoryId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
-                    </select>
-                    <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm shrink-0" id="btn-img-add-cat" title="Add custom category">+</button>
-                  </div>
-                  <div id="img-new-cat-row" class="mt-1.5 hidden flex gap-1.5">
-                    <input type="text" id="img-new-cat-name" placeholder="New category name" maxlength="40" class="pp-input text-xs">
-                    <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm shrink-0" id="btn-img-new-cat-save">Add</button>
-                  </div>
-                </label>
-                <label class="pp-label">Date
-                  <input type="date" name="localDate" required value="${esc(imageDraft.localDate || getTodayInUserTz())}" class="pp-input mt-1">
-                </label>
-                <label class="pp-label">Reference / UTR
-                  <input type="text" name="referenceId" value="${esc(imageDraft.reference || '')}" class="pp-input mt-1">
-                </label>
-                <label class="pp-label">Notes
-                  <input type="text" name="notes" value="${esc(imageDraft.notes || '')}" class="pp-input mt-1">
-                </label>
-                <div class="sm:col-span-2 flex justify-end gap-2 pt-1">
-                  <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-img-cancel">Discard</button>
-                  <button type="submit" class="pp-btn pp-btn-primary pp-btn-sm">Save Detected Payment</button>
+              <form id="form-img-tx" class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="img-select-all" class="h-4 w-4 rounded accent-sky-400" ${imageDrafts.every((d) => d.selected !== false) ? 'checked' : ''}>
+                    <span>Select all (${imageDrafts.length})</span>
+                  </label>
+                  <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-img-add-cat">+ New Category</button>
+                </div>
+                <div id="img-new-cat-row" class="hidden flex gap-1.5">
+                  <input type="text" id="img-new-cat-name" placeholder="New category name (e.g. Fuel, Gym)" maxlength="40" class="pp-input text-xs flex-1">
+                  <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm shrink-0" id="btn-img-new-cat-save">Add Category</button>
+                </div>
+                <div class="space-y-3">
+                  ${imageDrafts.map((d, idx) => `
+                    <div class="pp-surface-sub img-payment-row p-3 space-y-2.5" data-row-idx="${idx}">
+                      <div class="flex items-center justify-between gap-2">
+                        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                          <input type="checkbox" class="img-row-select h-4 w-4 rounded accent-sky-400" ${d.selected !== false ? 'checked' : ''}>
+                          <span>Payment #${idx + 1}</span>
+                          ${d.autoCreatedCategory ? `<span class="text-[10px] text-emerald-400">(New category: ${esc(d.categoryName)})</span>` : ''}
+                        </label>
+                        <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm btn-img-remove-row" data-remove-idx="${idx}" aria-label="Remove payment">&times;</button>
+                      </div>
+                      <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                        <label class="pp-label">Amount (INR)
+                          <input type="number" step="0.01" min="0.01" data-field="amount" value="${esc(d.amountRupees || '')}" class="pp-input mt-1 text-xs">
+                        </label>
+                        <label class="pp-label">Merchant / Payee
+                          <input type="text" data-field="merchant" value="${esc(d.merchant || '')}" placeholder="e.g. Swiggy, Zomato" class="pp-input mt-1 text-xs">
+                        </label>
+                        <label class="pp-label">Type
+                          <select data-field="type" class="pp-input mt-1 text-xs">
+                            ${['expense', 'income', 'transfer', 'refund'].map((tp) => `<option value="${tp}" ${d.type === tp ? 'selected' : ''}>${tp}</option>`).join('')}
+                          </select>
+                        </label>
+                        <label class="pp-label">Date
+                          <input type="date" data-field="localDate" value="${esc(d.localDate || getTodayInUserTz())}" class="pp-input mt-1 text-xs">
+                        </label>
+                        <label class="pp-label">Payment Method
+                          <select data-field="paymentMethod" class="pp-input mt-1 text-xs">
+                            ${paymentMethods.map((m) => `<option value="${m}" ${d.paymentMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+                          </select>
+                        </label>
+                        <label class="pp-label">Category
+                          <select data-field="categoryId" class="pp-input mt-1 text-xs">
+                            ${(state.categories || []).map((c) => `<option value="${c.id}" ${d.categoryId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+                          </select>
+                        </label>
+                        <label class="pp-label">Reference / UTR
+                          <input type="text" data-field="referenceId" value="${esc(d.reference || '')}" class="pp-input mt-1 text-xs">
+                        </label>
+                        <label class="pp-label">Notes
+                          <input type="text" data-field="notes" value="${esc(d.notes || '')}" class="pp-input mt-1 text-xs">
+                        </label>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="flex flex-wrap justify-end gap-2 pt-2">
+                  <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-img-cancel">Discard All</button>
+                  <button type="submit" class="pp-btn pp-btn-primary pp-btn-sm" id="btn-img-save-all">Save ${stats.count} Selected Payment(s)</button>
                 </div>
               </form>
             </div>
           </div>
-        ` : ''}
+          `;
+        })() : ''}
 
         ${previewData ? `
           <div class="pp-card space-y-3 p-4">
@@ -178,21 +233,27 @@ export async function renderImportView(root, onRefreshAll) {
       const isPdf = lower.endsWith('.pdf');
       try {
         if (isImg) {
-          showToast('Detecting payment details from image...');
+          showToast('Scanning screenshot for all payments...');
           const res = await api('/api/v1/ingestion/import/image-preview', { method: 'POST', body: fd });
           if (Array.isArray(res.categories)) state.categories = res.categories;
           revokePreview();
           imageFile = f;
           imagePreviewUrl = URL.createObjectURL(f);
-          imageDraft = res.draft;
+          const list = Array.isArray(res.drafts) && res.drafts.length > 0
+            ? res.drafts
+            : (res.draft ? [res.draft] : []);
+          imageDrafts = list.map((d) => ({ ...d, selected: true }));
           previewData = null;
-          if (res.draft?.autoCreatedCategory) {
-            showToast(`Auto-added category: ${res.draft.categoryName}`);
+          const autoCats = Array.from(new Set(imageDrafts.filter((d) => d.autoCreatedCategory && d.categoryName).map((d) => d.categoryName)));
+          if (res.detected && imageDrafts.length > 1) {
+            showToast(`Detected ${imageDrafts.length} payments in screenshot${autoCats.length ? ` · Added: ${autoCats.join(', ')}` : ''}`);
+          } else if (autoCats.length) {
+            showToast(`Auto-added category: ${autoCats.join(', ')}`);
           }
           render();
         } else {
           revokePreview();
-          imageDraft = null;
+          imageDrafts = [];
           imageFile = null;
           previewData = await api(isPdf ? '/api/v1/ingestion/import/pdf-preview' : '/api/v1/ingestion/import/csv-preview', { method: 'POST', body: fd });
           previewData.sourceType = isPdf ? 'pdf' : 'csv';
@@ -205,7 +266,7 @@ export async function renderImportView(root, onRefreshAll) {
       const csvText = root.querySelector('#imp-csv-text').value;
       try {
         revokePreview();
-        imageDraft = null;
+        imageDrafts = [];
         imageFile = null;
         previewData = await api('/api/v1/ingestion/import/csv-preview', { method: 'POST', body: { csvText } });
         previewData.sourceType = 'csv';
@@ -215,8 +276,66 @@ export async function renderImportView(root, onRefreshAll) {
 
     root.querySelector('#btn-img-cancel')?.addEventListener('click', () => {
       revokePreview();
-      imageDraft = null;
+      imageDrafts = [];
       imageFile = null;
+      render();
+    });
+
+    const updateSelectionSummary = () => {
+      const s = getSelectedStats();
+      const cEl = root.querySelector('#img-sel-count');
+      const tEl = root.querySelector('#img-sel-total');
+      const btn = root.querySelector('#btn-img-save-all');
+      if (cEl) cEl.textContent = String(s.count);
+      if (tEl) tEl.textContent = `₹${s.total.toFixed(2)}`;
+      if (btn) btn.textContent = `Save ${s.count} Selected Payment(s)`;
+    };
+
+    root.querySelector('#img-select-all')?.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      imageDrafts.forEach((d) => { d.selected = checked; });
+      root.querySelectorAll('.img-row-select').forEach((cb) => { cb.checked = checked; });
+      updateSelectionSummary();
+    });
+
+    root.querySelectorAll('.img-payment-row').forEach((rowEl) => {
+      const idx = Number(rowEl.dataset.rowIdx);
+      rowEl.querySelectorAll('input, select').forEach((el) => {
+        el.addEventListener('input', () => {
+          syncDraftFromRow(rowEl, idx);
+          updateSelectionSummary();
+        });
+        el.addEventListener('change', () => {
+          syncDraftFromRow(rowEl, idx);
+          updateSelectionSummary();
+        });
+      });
+    });
+
+    root.querySelectorAll('.btn-img-remove-row').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.removeIdx);
+        imageDrafts.splice(idx, 1);
+        render();
+      });
+    });
+
+    root.querySelector('#btn-img-add-row')?.addEventListener('click', () => {
+      root.querySelectorAll('.img-payment-row').forEach((rowEl) => syncDraftFromRow(rowEl, Number(rowEl.dataset.rowIdx)));
+      const fallbackCat = (state.categories || []).find((c) => c.slug === 'uncategorized') || state.categories?.[0];
+      imageDrafts.push({
+        selected: true,
+        detected: false,
+        amountRupees: '',
+        merchant: '',
+        type: 'expense',
+        paymentMethod: 'PhonePe UPI',
+        categoryId: fallbackCat?.id || null,
+        categoryName: fallbackCat?.name || 'Uncategorized',
+        localDate: getTodayInUserTz(),
+        reference: '',
+        notes: ''
+      });
       render();
     });
 
@@ -227,51 +346,91 @@ export async function renderImportView(root, onRefreshAll) {
     });
 
     root.querySelector('#btn-img-new-cat-save')?.addEventListener('click', async () => {
+      root.querySelectorAll('.img-payment-row').forEach((rowEl) => syncDraftFromRow(rowEl, Number(rowEl.dataset.rowIdx)));
       const input = root.querySelector('#img-new-cat-name');
       const name = (input?.value || '').trim();
       if (name.length < 2) return showToast('Enter at least 2 characters for category name', true);
       try {
-        const res = await api('/api/v1/categories', { method: 'POST', body: { name, kind: imageDraft?.type === 'income' ? 'income' : 'expense' } });
+        const res = await api('/api/v1/categories', { method: 'POST', body: { name, kind: 'expense' } });
         const catRes = await api('/api/v1/categories');
         state.categories = catRes.categories;
-        if (res.category?.id && imageDraft) imageDraft.categoryId = res.category.id;
-        showToast(res.created ? `Category "${res.category.name}" added` : `Selected "${res.category.name}"`);
+        showToast(res.created ? `Category "${res.category.name}" added` : `Category "${res.category.name}" already exists`);
         render();
       } catch (err) { showToast(err.message, true); }
     });
 
     root.querySelector('#form-img-tx')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const fd = new FormData(e.target);
-      try {
-        const res = await api('/api/v1/transactions', {
-          method: 'POST',
-          body: {
-            amount: fd.get('amount'),
-            merchant: fd.get('merchant'),
-            type: fd.get('type'),
-            paymentMethod: fd.get('paymentMethod'),
-            categoryId: fd.get('categoryId') || null,
-            localDate: fd.get('localDate'),
-            referenceId: fd.get('referenceId') || null,
-            notes: fd.get('notes') || '',
-            importSource: 'receipt_scan',
-            reconciliationStatus: 'verified'
-          }
-        });
-        const savedId = res.transaction?.id;
-        if (savedId && imageFile) {
-          const rfd = new FormData();
-          rfd.append('receipt', imageFile);
-          await api(`/api/v1/transactions/${savedId}/receipt`, { method: 'POST', body: rfd });
+      root.querySelectorAll('.img-payment-row').forEach((rowEl) => syncDraftFromRow(rowEl, Number(rowEl.dataset.rowIdx)));
+      const toSave = imageDrafts.filter((d) => d.selected !== false);
+      if (toSave.length === 0) return showToast('Select at least one payment to save', true);
+
+      for (let i = 0; i < toSave.length; i++) {
+        const d = toSave[i];
+        const amt = Number(d.amountRupees);
+        if (Number.isNaN(amt) || amt <= 0) {
+          return showToast(`Payment "${d.merchant || `#${i + 1}`}" needs a valid amount > 0`, true);
         }
-        showToast('Detected payment saved to ledger');
+        if (!String(d.merchant || '').trim()) {
+          return showToast(`Payment #${i + 1} needs a merchant/payee name`, true);
+        }
+      }
+
+      const saveBtn = root.querySelector('#btn-img-save-all');
+      if (saveBtn) saveBtn.disabled = true;
+
+      let savedCount = 0;
+      let failedCount = 0;
+      let firstSavedId = null;
+
+      try {
+        showToast(`Saving ${toSave.length} payment(s)...`);
+        for (const d of toSave) {
+          try {
+            const res = await api('/api/v1/transactions', {
+              method: 'POST',
+              body: {
+                amount: String(d.amountRupees),
+                merchant: String(d.merchant).trim(),
+                type: d.type || 'expense',
+                paymentMethod: d.paymentMethod || 'PhonePe UPI',
+                categoryId: d.categoryId || null,
+                localDate: d.localDate || getTodayInUserTz(),
+                referenceId: d.reference || null,
+                notes: d.notes || '',
+                importSource: 'receipt_scan',
+                reconciliationStatus: 'verified'
+              }
+            });
+            savedCount++;
+            if (!firstSavedId && res.transaction?.id) firstSavedId = res.transaction.id;
+          } catch {
+            failedCount++;
+          }
+        }
+        if (firstSavedId && imageFile) {
+          try {
+            const rfd = new FormData();
+            rfd.append('receipt', imageFile);
+            await api(`/api/v1/transactions/${firstSavedId}/receipt`, { method: 'POST', body: rfd });
+          } catch {
+            // Non-fatal if ephemeral upload fails
+          }
+        }
+        showToast(
+          failedCount === 0
+            ? `Saved ${savedCount} payment(s) to ledger`
+            : `Saved ${savedCount} payment(s), ${failedCount} failed`,
+          failedCount > 0 && savedCount === 0
+        );
         revokePreview();
-        imageDraft = null;
+        imageDrafts = [];
         imageFile = null;
         if (onRefreshAll) onRefreshAll();
         else renderImportView(root, onRefreshAll);
-      } catch (err) { showToast(err.message, true); }
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
     });
 
     root.querySelector('#btn-imp-commit')?.addEventListener('click', async () => {

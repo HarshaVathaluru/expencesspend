@@ -5,7 +5,7 @@ const db = require('../lib/db');
 const { newId, sha256 } = require('../lib/crypto');
 const { requireAuth } = require('../lib/auth');
 const ingestion = require('../lib/ingestion');
-const { parsePaymentImage } = require('../lib/ai');
+const { parsePaymentImages } = require('../lib/ai');
 const { getDatePartsInTz } = require('../lib/money');
 const { getUserCategories } = require('../lib/categories');
 const { createTransaction } = require('../lib/transactions');
@@ -254,7 +254,7 @@ router.post('/ingestion/import/image-preview', upload.single('file'), async (req
 
     const tz = req.userSettings?.timezone || 'Asia/Kolkata';
     const todayLocalDate = getDatePartsInTz(new Date(), tz).localDate;
-    const draft = await parsePaymentImage({
+    const drafts = await parsePaymentImages({
       userId: req.user.id,
       buffer: req.file.buffer,
       mimeType: normalizedMime,
@@ -263,11 +263,14 @@ router.post('/ingestion/import/image-preview', upload.single('file'), async (req
     });
 
     const categories = await getUserCategories(req.user.id);
+    const detectedCount = drafts.filter((d) => d.detected).length;
     res.json({
       filename: req.file.originalname,
       mimeType: normalizedMime,
-      detected: draft.detected,
-      draft,
+      detected: detectedCount > 0,
+      count: drafts.length,
+      draft: drafts[0],
+      drafts,
       categories
     });
   } catch (err) {

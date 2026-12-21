@@ -7,7 +7,7 @@ import {
   renderReportsView,
   renderEmailSettingsView,
   renderSettingsView
-} from './views-extra.js?v=9';
+} from './views-extra.js?v=11';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
