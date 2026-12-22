@@ -1,4 +1,4 @@
-import { api, state, esc, fmtINR, showToast, showConfirm, showPrompt, getTodayInUserTz } from './api.js?v=20';
+import { api, state, esc, fmtINR, showToast, showConfirm, showPrompt, getTodayInUserTz } from './api.js?v=21';
 
 function pillClass(status) {
   const s = String(status || '').toLowerCase();
@@ -457,7 +457,11 @@ export async function renderImportView(root, onRefreshAll) {
 export async function renderBudgetsView(root) {
   root.innerHTML = `<div class="skeleton h-40"></div>`;
   const monthKey = state.monthKey || getTodayInUserTz().slice(0, 7);
-  const data = await api(`/api/v1/budgets?monthKey=${encodeURIComponent(monthKey)}`);
+  const [data, customData] = await Promise.all([
+    api(`/api/v1/budgets?monthKey=${encodeURIComponent(monthKey)}`),
+    api('/api/v1/budgets/custom')
+  ]);
+  const customBudgets = customData.customBudgets || [];
   const spentMap = new Map((data.spentByCategory || []).map((c) => [c.categoryId, c.totalPaise]));
   const limitMap = new Map((data.categoryLimits || []).map((l) => [l.category_id, l.limit_paise]));
   const overall = Number(data.budget?.overall_limit_paise || 0);
@@ -465,6 +469,11 @@ export async function renderBudgetsView(root) {
   const todaySpent = Number(data.todaySpentPaise || 0);
   const pct = overall > 0 ? Math.min(100, Math.round((data.netSpentPaise / overall) * 100)) : 0;
   const dailyPct = daily > 0 ? Math.min(100, Math.round((todaySpent / daily) * 100)) : 0;
+  const todayStr = data.todayDate || getTodayInUserTz();
+  const plus7 = (() => {
+    const dt = new Date(`${todayStr}T12:00:00Z`);
+    return new Date(dt.getTime() + 6 * 86400000).toISOString().slice(0, 10);
+  })();
 
   root.innerHTML = `
     <div class="pp-card space-y-5 p-4">
@@ -538,7 +547,103 @@ export async function renderBudgetsView(root) {
         <button type="submit" class="pp-btn pp-btn-primary">Save Budget Settings</button>
       </form>
     </div>
+
+    <!-- Custom Date-Range Budgets -->
+    <div class="pp-card mt-4 space-y-4 p-4 sm:p-5">
+      <div>
+        <h3 class="text-sm font-semibold">Custom Date-Range Budgets</h3>
+        <p class="mt-0.5 text-xs text-slate-400">Set a budget between any two dates (trips, salary cycles, events, or custom weeks) — completely independent from monthly &amp; daily limits.</p>
+      </div>
+
+      <form id="form-custom-budget" class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
+        <label class="pp-label">Budget Name
+          <input type="text" name="name" required placeholder="e.g. Goa Trip, Salary Cycle" class="pp-input">
+        </label>
+        <label class="pp-label">Start Date
+          <input type="date" name="startDate" required value="${todayStr}" class="pp-input">
+        </label>
+        <label class="pp-label">End Date
+          <input type="date" name="endDate" required value="${plus7}" class="pp-input">
+        </label>
+        <label class="pp-label">Limit (INR)
+          <input type="number" step="1" min="1" name="limit" required placeholder="5000" class="pp-input pp-num">
+        </label>
+        <div class="flex items-end">
+          <button type="submit" class="pp-btn-primary w-full">Add Date Budget</button>
+        </div>
+      </form>
+
+      ${customBudgets.length === 0 ? `
+        <div class="pp-surface-sub py-6 px-4 text-center text-xs text-slate-400">No custom date-range budgets yet. Create one above for any custom period.</div>
+      ` : `
+        <div class="grid gap-3 md:grid-cols-2">
+          ${customBudgets.map((cb) => {
+            const p = Math.min(100, Math.round(Number(cb.usedPercent || 0)));
+            const isOver = Number(cb.remainingPaise) < 0;
+            const badgeCls = isOver ? 'pp-pill-possible_duplicate' : cb.status === 'active' ? 'pp-pill-verified' : cb.status === 'upcoming' ? 'pp-pill-captured' : 'pp-pill-neutral';
+            const badgeLbl = isOver ? 'Exceeded' : cb.status === 'active' ? 'Active' : cb.status === 'upcoming' ? 'Upcoming' : 'Ended';
+            const daySpan = Math.max(1, diffDaysFromToday(cb.end_date, cb.start_date) + 1);
+            return `
+              <div class="pp-surface-sub p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <strong class="text-sm truncate">${esc(cb.name)}</strong>
+                      <span class="pp-pill ${badgeCls}">${badgeLbl}</span>
+                    </div>
+                    <div class="pp-num mt-0.5 text-[11px] text-slate-400">${esc(cb.start_date)} &rarr; ${esc(cb.end_date)} · ${daySpan} day(s) · ${cb.txCount} txn(s)</div>
+                  </div>
+                  <button type="button" class="pp-btn-ghost pp-btn-sm px-2 text-rose-500 shrink-0" data-del-cbudget="${cb.id}" aria-label="Delete budget">&times;</button>
+                </div>
+                <div class="pp-progress-track">
+                  <div class="pp-bar-grow h-full rounded-full ${isOver ? 'bg-rose-500' : p >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${p}%"></div>
+                </div>
+                <div class="flex items-center justify-between text-xs pp-num">
+                  <span class="text-slate-500 dark:text-slate-400">${fmtINR(cb.spentPaise)} of ${fmtINR(cb.limit_paise)} (${cb.usedPercent}%)</span>
+                  <strong class="${isOver ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${isOver ? `${fmtINR(Math.abs(cb.remainingPaise))} over` : `${fmtINR(cb.remainingPaise)} left`}</strong>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
+    </div>
   `;
+
+  root.querySelector('#form-custom-budget')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      await api('/api/v1/budgets/custom', {
+        method: 'POST',
+        body: {
+          name: fd.get('name'),
+          startDate: fd.get('startDate'),
+          endDate: fd.get('endDate'),
+          limit: fd.get('limit')
+        }
+      });
+      showToast('Custom date-range budget saved');
+      renderBudgetsView(root);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  root.querySelectorAll('[data-del-cbudget]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const ok = await showConfirm({
+        title: 'Delete custom budget?',
+        message: 'This date-range budget will be removed. Your transactions will not be affected.',
+        confirmText: 'Delete',
+        danger: true
+      });
+      if (!ok) return;
+      await api(`/api/v1/budgets/custom/${btn.dataset.delCbudget}`, { method: 'DELETE' });
+      showToast('Custom budget removed');
+      renderBudgetsView(root);
+    });
+  });
 
   root.querySelector('#form-budget').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -672,7 +777,7 @@ export async function renderReportsView(root) {
     <div class="pp-card max-w-3xl space-y-4 p-4">
       <div>
         <h3 class="text-sm font-semibold">Statements &amp; Data Exports</h3>
-        <p class="mt-0.5 text-xs text-slate-400">Exports include only your authenticated transactions, categories, payment methods, and reconciliation status.</p>
+        <p class="mt-0.5 text-xs text-slate-400">Download a modern executive PDF financial statement (with KPIs, budget tracking, category bars, and ledger table), CSV spreadsheet, or full JSON export for any date range.</p>
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="pp-label">Start Date <input type="date" id="rep-start" value="${start}" class="pp-input mt-1"></label>

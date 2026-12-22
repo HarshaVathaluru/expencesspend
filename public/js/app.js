@@ -1,4 +1,4 @@
-import { api, state, esc, fmtINR, animateCountUp, showToast, showConfirm, getTodayInUserTz } from './api.js?v=20';
+import { api, state, esc, fmtINR, animateCountUp, showToast, showConfirm, getTodayInUserTz } from './api.js?v=21';
 import { mountDashboardHero3D, mountCategoryExplorer3D, cleanupAllScenes } from './scenes3d.js?v=9';
 import {
   renderImportView,
@@ -9,7 +9,7 @@ import {
   renderSettingsView,
   renderUpcomingView,
   renderCalendarView
-} from './views-extra.js?v=20';
+} from './views-extra.js?v=21';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
@@ -159,7 +159,11 @@ async function renderDashboardView(root) {
   const range = getDateFilterParams();
   state.monthKey = range.monthKey;
 
-  const { summary } = await api(`/api/v1/dashboard/summary?startDate=${range.startDate}&endDate=${range.endDate}&monthKey=${range.monthKey}`);
+  const [{ summary }, customBudgetRes] = await Promise.all([
+    api(`/api/v1/dashboard/summary?startDate=${range.startDate}&endDate=${range.endDate}&monthKey=${range.monthKey}`),
+    api('/api/v1/budgets/custom').catch(() => ({ customBudgets: [] }))
+  ]);
+  const activeCustomBudgets = (customBudgetRes.customBudgets || []).filter((b) => b.status === 'active');
 
   // Use full active-month spent for Monthly Budget & Month-over-Month (never resets when switching to Today/This Week)
   const monthSpent = Number(summary.monthNetSpentPaise ?? summary.netSpentPaise ?? 0);
@@ -290,6 +294,36 @@ async function renderDashboardView(root) {
           ` : `<button type="button" class="text-left text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline" data-nav="budgets">Set monthly budget →</button>`}
         </div>
       </div>
+
+      ${activeCustomBudgets.length ? `
+        <div class="pp-card p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400">Active Custom Budgets</h3>
+            <button type="button" class="text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline" data-nav="budgets">Manage &rarr;</button>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            ${activeCustomBudgets.slice(0, 3).map((cb) => {
+              const p = Math.min(100, Math.round(Number(cb.usedPercent || 0)));
+              const isOver = Number(cb.remainingPaise) < 0;
+              return `
+                <div class="pp-surface-sub p-3 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <strong class="truncate">${esc(cb.name)}</strong>
+                    <span class="pp-num shrink-0 font-semibold ${isOver ? 'text-rose-600 dark:text-rose-400' : ''}">${cb.usedPercent}%</span>
+                  </div>
+                  <div class="pp-progress-track h-1.5">
+                    <div class="pp-bar-grow h-full rounded-full ${isOver ? 'bg-rose-500' : p >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${p}%"></div>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] text-slate-400 pp-num">
+                    <span>${esc(cb.start_date.slice(5))}–${esc(cb.end_date.slice(5))}</span>
+                    <span class="${isOver ? 'text-rose-600 dark:text-rose-400 font-medium' : ''}">${isOver ? `${fmtINR(Math.abs(cb.remainingPaise))} over` : `${fmtINR(cb.remainingPaise)} left`}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
 
       <!-- Trend & Monthly Comparison -->
       <div class="grid gap-4 lg:grid-cols-2">

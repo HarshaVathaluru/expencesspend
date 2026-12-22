@@ -111,6 +111,104 @@ router.put('/budgets', async (req, res, next) => {
   }
 });
 
+// --- CUSTOM DATE-RANGE BUDGETS ---
+async function computeCustomBudgetsForUser(userId, timezone = 'Asia/Kolkata') {
+  const today = getDatePartsInTz(new Date(), timezone).localDate;
+  const rows = await db.query(
+    `SELECT * FROM custom_budgets WHERE user_id = ? ORDER BY end_date DESC, start_date DESC`,
+    [userId]
+  );
+  const enriched = [];
+  for (const b of rows) {
+    const agg = await db.get(
+      `SELECT
+         COALESCE(SUM(CASE WHEN type = 'expense' THEN amount_paise ELSE 0 END), 0) AS exp_paise,
+         COALESCE(SUM(CASE WHEN type = 'refund' THEN amount_paise ELSE 0 END), 0) AS ref_paise,
+         COUNT(*) AS tx_count
+       FROM transactions
+       WHERE user_id = ? AND local_date >= ? AND local_date <= ?`,
+      [userId, b.start_date, b.end_date]
+    );
+    const spentPaise = Math.max(0, Number(agg?.exp_paise || 0) - Number(agg?.ref_paise || 0));
+    const limitPaise = Number(b.limit_paise || 0);
+    const remainingPaise = limitPaise - spentPaise;
+    const usedPercent = limitPaise > 0 ? Math.round((spentPaise / limitPaise) * 1000) / 10 : 0;
+    const status = today < b.start_date ? 'upcoming' : today > b.end_date ? 'ended' : 'active';
+    enriched.push({
+      ...b,
+      limit_paise: limitPaise,
+      spentPaise,
+      remainingPaise,
+      usedPercent,
+      txCount: Number(agg?.tx_count || 0),
+      status
+    });
+  }
+  return enriched;
+}
+
+router.get('/budgets/custom', async (req, res, next) => {
+  try {
+    const tz = req.userSettings.timezone || 'Asia/Kolkata';
+    const customBudgets = await computeCustomBudgetsForUser(req.user.id, tz);
+    res.json({ customBudgets });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/budgets/custom', async (req, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim().slice(0, 80);
+    const startDate = String(req.body?.startDate || '').trim();
+    const endDate = String(req.body?.endDate || '').trim();
+    const limitPaise = req.body?.limitPaise !== undefined
+      ? Number(req.body.limitPaise)
+      : toPaise(String(req.body?.limit || '0'));
+
+    if (!name) return res.status(400).json({ error: 'Budget name is required' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+      return res.status(400).json({ error: 'Start and end dates must be valid YYYY-MM-DD dates' });
+    }
+    if (startDate > endDate) {
+      return res.status(400).json({ error: 'End date must be on or after start date' });
+    }
+    if (!Number.isFinite(limitPaise) || limitPaise <= 0) {
+      return res.status(400).json({ error: 'Budget limit must be greater than zero' });
+    }
+
+    const id = newId('cbdg');
+    const now = new Date().toISOString();
+    await db.run(
+      `INSERT INTO custom_budgets (id, user_id, name, start_date, end_date, limit_paise, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, req.user.id, name, startDate, endDate, limitPaise, now, now]
+    );
+
+    const tz = req.userSettings.timezone || 'Asia/Kolkata';
+    await checkAndSendBudgetExceededAlert({
+      userId: req.user.id,
+      monthKey: startDate.slice(0, 7),
+      localDate: getDatePartsInTz(new Date(), tz).localDate,
+      timezone: tz
+    });
+
+    const created = (await computeCustomBudgetsForUser(req.user.id, tz)).find((b) => b.id === id);
+    res.status(201).json({ customBudget: created });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/budgets/custom/:id', async (req, res, next) => {
+  try {
+    await db.run(`DELETE FROM custom_budgets WHERE id = ? AND user_id = ?`, [req.params.id, req.user.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- SAVINGS GOALS ---
 router.get('/goals', async (req, res, next) => {
   try {

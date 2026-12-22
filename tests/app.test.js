@@ -381,3 +381,46 @@ test('9. User custom categories CRUD and auto-creation during CSV upload', async
   assert.equal(delCat.status, 200);
   assert.equal(delCat.body.deleted, true);
 });
+
+test('10. Custom date-range budgets CRUD and redesigned executive PDF report', async () => {
+  // Invalid range rejected
+  const bad = await agentA.post('/api/v1/budgets/custom').send({
+    name: 'Bad Range',
+    startDate: '2026-11-20',
+    endDate: '2026-11-10',
+    limit: '1000'
+  });
+  assert.equal(bad.status, 400);
+
+  // Valid custom date-range budget covering the CultFit 1500 expense on 2026-11-12
+  const created = await agentA.post('/api/v1/budgets/custom').send({
+    name: 'Mid-Nov Trip',
+    startDate: '2026-11-10',
+    endDate: '2026-11-15',
+    limit: '2000'
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.customBudget.name, 'Mid-Nov Trip');
+  assert.ok(created.body.customBudget.spentPaise >= 150000, 'Spent should include 2026-11-12 expense');
+
+  const listRes = await agentA.get('/api/v1/budgets/custom');
+  assert.equal(listRes.status, 200);
+  assert.ok(listRes.body.customBudgets.some((b) => b.id === created.body.customBudget.id));
+
+  // Executive PDF statement should generate cleanly with header, KPIs, custom budget, and ledger
+  const pdfRes = await agentA
+    .get('/api/v1/reports/export/pdf?startDate=2026-11-01&endDate=2026-11-30')
+    .buffer(true)
+    .parse((res, cb) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+  assert.equal(pdfRes.status, 200);
+  assert.ok(pdfRes.headers['content-type'].includes('application/pdf'));
+  assert.equal(pdfRes.body.slice(0, 5).toString(), '%PDF-');
+  assert.ok(pdfRes.body.length > 1500, 'Executive PDF should contain rich styled content');
+
+  const delRes = await agentA.delete(`/api/v1/budgets/custom/${created.body.customBudget.id}`);
+  assert.equal(delRes.status, 200);
+});

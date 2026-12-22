@@ -193,6 +193,18 @@ const SQLITE_MIGRATIONS = [
       );
       CREATE UNIQUE INDEX IF NOT EXISTS idx_budgets_user_month ON budgets(user_id, month_key);
 
+      CREATE TABLE IF NOT EXISTS custom_budgets (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        start_date TEXT NOT NULL,
+        end_date TEXT NOT NULL,
+        limit_paise INTEGER NOT NULL CHECK (limit_paise > 0),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_custom_budgets_user ON custom_budgets(user_id, start_date, end_date);
+
       CREATE TABLE IF NOT EXISTS budget_categories (
         id TEXT PRIMARY KEY,
         budget_id TEXT NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
@@ -309,6 +321,23 @@ const PG_MIGRATIONS = [
     version: 2,
     name: 'budgets_daily_limit_paise',
     sql: `ALTER TABLE budgets ADD COLUMN IF NOT EXISTS daily_limit_paise BIGINT NOT NULL DEFAULT 0;`
+  },
+  {
+    version: 3,
+    name: 'custom_date_range_budgets',
+    sql: `
+      CREATE TABLE IF NOT EXISTS custom_budgets (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        start_date TEXT NOT NULL,
+        end_date TEXT NOT NULL,
+        limit_paise BIGINT NOT NULL CHECK (limit_paise > 0),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_custom_budgets_user ON custom_budgets(user_id, start_date, end_date);
+    `
   }
 ];
 
