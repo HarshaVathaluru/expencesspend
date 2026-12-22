@@ -801,8 +801,17 @@ export async function renderEmailSettingsView(root) {
 
       <div class="grid gap-4 lg:grid-cols-2">
         <div class="pp-card space-y-3 p-4">
-          <h3 class="text-sm font-semibold">Sunday Digest &amp; Budget Alert Settings</h3>
-          <p class="text-xs text-slate-400">Receive your weekly summary every Sunday at 11:00 PM. Daily budget alerts are sent <strong>immediately</strong> when exceeded; monthly alerts send 1 hour after upload. At most <strong>1 budget alert email per day</strong>.</p>
+          <h3 class="text-sm font-semibold">Summary &amp; Budget Alert Settings</h3>
+          <p class="text-xs text-slate-400">Receive your weekly summary every Sunday at 11:00 PM, plus an automatic <strong>Monthly / Period Summary</strong> on your Budget End Date. Daily alerts send immediately (max 1 budget alert per day).</p>
+          ${emailCfg.periodSummarySchedule ? `
+            <div class="pp-surface-sub px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="font-medium">${emailCfg.periodSummarySchedule.isCustomPeriod ? 'Custom Period Summary' : 'Calendar Month Summary'}</div>
+                <div class="pp-num text-[11px] text-slate-400">Sends on <strong>${esc(emailCfg.periodSummarySchedule.endDate)}</strong> at ${esc(emailCfg.periodSummarySchedule.sendTime)} (covering ${esc(emailCfg.periodSummarySchedule.startDate)} &rarr; ${esc(emailCfg.periodSummarySchedule.endDate)})</div>
+              </div>
+              <button type="button" class="pp-btn-ghost pp-btn-sm" id="btn-go-budget-dates">Edit Dates</button>
+            </div>
+          ` : ''}
           <form id="form-email-cfg" class="space-y-3">
             <label class="pp-label">Recipient Email
               <input type="email" name="email_recipient" value="${esc(emailCfg.settings.email_recipient)}" required class="pp-input mt-1">
@@ -834,7 +843,8 @@ export async function renderEmailSettingsView(root) {
             <div class="flex flex-wrap gap-2">
               <button type="submit" class="pp-btn pp-btn-primary pp-btn-sm">Save Schedule</button>
               <button type="button" class="pp-btn pp-btn-secondary pp-btn-sm" id="btn-send-test">Send Test</button>
-              <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-send-today">Send Weekly Digest Now</button>
+              <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-send-today">Send Weekly Now</button>
+              <button type="button" class="pp-btn pp-btn-ghost pp-btn-sm" id="btn-send-period">Send Period Summary</button>
             </div>
           </form>
         </div>
@@ -955,6 +965,10 @@ export async function renderEmailSettingsView(root) {
   };
   root.querySelector('#btn-send-test').addEventListener('click', () => dispatch('/api/v1/email/send-test'));
   root.querySelector('#btn-send-today').addEventListener('click', () => dispatch('/api/v1/email/send-today'));
+  root.querySelector('#btn-send-period')?.addEventListener('click', () => dispatch('/api/v1/email/send-period'));
+  root.querySelector('#btn-go-budget-dates')?.addEventListener('click', () => {
+    document.querySelector('[data-route="budgets"]')?.click();
+  });
 }
 
 // 14. SETTINGS, PRIVACY & RULES

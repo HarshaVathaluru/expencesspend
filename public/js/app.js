@@ -9,7 +9,7 @@ import {
   renderSettingsView,
   renderUpcomingView,
   renderCalendarView
-} from './views-extra.js?v=22';
+} from './views-extra.js?v=23';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',

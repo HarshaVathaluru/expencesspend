@@ -112,6 +112,19 @@ router.get('/reports/export/json', async (req, res, next) => {
 router.get('/email/settings', async (req, res, next) => {
   try {
     const s = req.userSettings;
+    const tz = s.timezone || 'Asia/Kolkata';
+    const nowParts = getDatePartsInTz(new Date(), tz);
+    let budget = await db.get(`SELECT period_start, period_end FROM budgets WHERE user_id = ? AND month_key = ?`, [req.user.id, nowParts.monthKey]);
+    if (!budget) budget = await db.get(`SELECT period_start, period_end FROM budgets WHERE user_id = ? AND month_key = 'default'`, [req.user.id]);
+    const [yr, mo] = nowParts.monthKey.split('-').map(Number);
+    const lastDay = `${nowParts.monthKey}-${String(new Date(yr, mo, 0).getDate()).padStart(2, '0')}`;
+    const isCustomPeriod = Boolean(budget?.period_start && budget?.period_end);
+    const periodSummarySchedule = {
+      isCustomPeriod,
+      startDate: isCustomPeriod ? budget.period_start : `${nowParts.monthKey}-01`,
+      endDate: isCustomPeriod ? budget.period_end : lastDay,
+      sendTime: s.daily_email_time || '23:00'
+    };
     const logs = await db.query(
       `SELECT id, recipient_email, report_type, status, http_status, retry_count, failure_reason, provider_message_id, created_at
        FROM email_delivery_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`,
@@ -122,10 +135,11 @@ router.get('/email/settings', async (req, res, next) => {
       settings: {
         daily_email_enabled: Boolean(s.daily_email_enabled),
         daily_email_time: s.daily_email_time || '23:00',
-        timezone: s.timezone || 'Asia/Kolkata',
+        timezone: tz,
         email_recipient: s.email_recipient || req.user.email,
         email_verified: Boolean(s.email_verified)
       },
+      periodSummarySchedule,
       logs
     });
   } catch (err) {
@@ -229,6 +243,31 @@ router.post('/email/send-today', emailLimiter, async (req, res, next) => {
       force: true
     });
     await recordAudit({ userId: req.user.id, action: 'email.manual_daily_report', resourceType: 'daily_report', resourceId: result.reportId, req });
+    if (!result.ok) return res.status(502).json(result);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/email/send-period', emailLimiter, async (req, res, next) => {
+  try {
+    const tz = req.userSettings.timezone || 'Asia/Kolkata';
+    const nowParts = getDatePartsInTz(new Date(), tz);
+    let budget = await db.get(`SELECT period_start, period_end FROM budgets WHERE user_id = ? AND month_key = ?`, [req.user.id, nowParts.monthKey]);
+    if (!budget) budget = await db.get(`SELECT period_start, period_end FROM budgets WHERE user_id = ? AND month_key = 'default'`, [req.user.id]);
+    const [yr, mo] = nowParts.monthKey.split('-').map(Number);
+    const lastDay = `${nowParts.monthKey}-${String(new Date(yr, mo, 0).getDate()).padStart(2, '0')}`;
+    const isCustomPeriod = Boolean(budget?.period_start && budget?.period_end);
+    const startDate = req.body?.startDate || (isCustomPeriod ? budget.period_start : `${nowParts.monthKey}-01`);
+    const endDate = req.body?.endDate || (isCustomPeriod ? budget.period_end : lastDay);
+    const result = await brevo.deliverPeriodEndDigestForUser({
+      userId: req.user.id,
+      startDate,
+      endDate,
+      isCustomPeriod,
+      force: true
+    });
     if (!result.ok) return res.status(502).json(result);
     res.json(result);
   } catch (err) {
