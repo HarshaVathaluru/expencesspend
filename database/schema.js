@@ -185,6 +185,8 @@ const SQLITE_MIGRATIONS = [
         month_key TEXT NOT NULL,
         overall_limit_paise INTEGER NOT NULL DEFAULT 0,
         daily_limit_paise INTEGER NOT NULL DEFAULT 0,
+        period_start TEXT,
+        period_end TEXT,
         alert_thresholds_json TEXT NOT NULL DEFAULT '[50,75,90,100]',
         rollover_enabled INTEGER NOT NULL DEFAULT 0,
         reset_day INTEGER NOT NULL DEFAULT 1,
@@ -337,6 +339,14 @@ const PG_MIGRATIONS = [
         updated_at TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_custom_budgets_user ON custom_budgets(user_id, start_date, end_date);
+    `
+  },
+  {
+    version: 4,
+    name: 'budgets_custom_period_dates',
+    sql: `
+      ALTER TABLE budgets ADD COLUMN IF NOT EXISTS period_start TEXT;
+      ALTER TABLE budgets ADD COLUMN IF NOT EXISTS period_end TEXT;
     `
   }
 ];

@@ -1,4 +1,4 @@
-import { api, state, esc, fmtINR, animateCountUp, showToast, showConfirm, getTodayInUserTz } from './api.js?v=21';
+import { api, state, esc, fmtINR, animateCountUp, showToast, showConfirm, getTodayInUserTz } from './api.js?v=22';
 import { mountDashboardHero3D, mountCategoryExplorer3D, cleanupAllScenes } from './scenes3d.js?v=9';
 import {
   renderImportView,
@@ -9,7 +9,7 @@ import {
   renderSettingsView,
   renderUpcomingView,
   renderCalendarView
-} from './views-extra.js?v=21';
+} from './views-extra.js?v=22';
 
 const ROUTE_TITLES = {
   dashboard: 'Dashboard',
@@ -159,17 +159,17 @@ async function renderDashboardView(root) {
   const range = getDateFilterParams();
   state.monthKey = range.monthKey;
 
-  const [{ summary }, customBudgetRes] = await Promise.all([
-    api(`/api/v1/dashboard/summary?startDate=${range.startDate}&endDate=${range.endDate}&monthKey=${range.monthKey}`),
-    api('/api/v1/budgets/custom').catch(() => ({ customBudgets: [] }))
-  ]);
-  const activeCustomBudgets = (customBudgetRes.customBudgets || []).filter((b) => b.status === 'active');
+  const { summary } = await api(`/api/v1/dashboard/summary?startDate=${range.startDate}&endDate=${range.endDate}&monthKey=${range.monthKey}`);
 
-  // Use full active-month spent for Monthly Budget & Month-over-Month (never resets when switching to Today/This Week)
+  // Use the configured budget period (custom Start→End dates OR full active month) so switching to Today/7 Days never resets it
   const monthSpent = Number(summary.monthNetSpentPaise ?? summary.netSpentPaise ?? 0);
+  const budgetPeriodSpent = Number(summary.budgetPeriodSpentPaise ?? monthSpent);
   const overallLimit = Number(summary.overallBudgetPaise || 0);
-  const budgetRemain = overallLimit > 0 ? overallLimit - monthSpent : null;
-  const budgetPct = overallLimit > 0 ? Math.min(100, Math.max(0, Math.round((monthSpent / overallLimit) * 100))) : 0;
+  const budgetRemain = overallLimit > 0 ? overallLimit - budgetPeriodSpent : null;
+  const budgetPct = overallLimit > 0 ? Math.min(100, Math.max(0, Math.round((budgetPeriodSpent / overallLimit) * 100))) : 0;
+  const budgetRangeLabel = summary.budgetIsCustomPeriod
+    ? `${String(summary.budgetPeriodStart).slice(5)}–${String(summary.budgetPeriodEnd).slice(5)}`
+    : summary.monthKey;
   const dailyLimit = Number(summary.dailyBudgetPaise || 0);
   const todaySpent = Number(summary.todaySpentPaise || 0);
   const dailyPct = dailyLimit > 0 ? Math.min(100, Math.max(0, Math.round((todaySpent / dailyLimit) * 100))) : 0;
@@ -283,47 +283,17 @@ async function renderDashboardView(root) {
 
         <div class="pp-card pp-card-interactive min-w-0 overflow-hidden p-3.5 sm:p-4 flex flex-col justify-between gap-2">
           <div>
-            <div class="text-[11px] font-medium text-slate-400">Monthly Budget Left</div>
+            <div class="text-[11px] font-medium text-slate-400">${summary.budgetIsCustomPeriod ? 'Budget Left' : 'Monthly Budget Left'}</div>
             <div class="pp-num mt-1 text-lg sm:text-[22px] font-semibold tracking-tight truncate ${budgetRemain !== null && budgetRemain < 0 ? 'text-rose-600 dark:text-rose-400' : ''}" id="kpi-budget">${budgetRemain !== null ? '₹0.00' : 'Not set'}</div>
           </div>
           ${overallLimit > 0 ? `
             <div class="space-y-1">
               <div class="pp-progress-track h-1.5"><div class="pp-bar-grow h-full rounded-full ${budgetPct >= 100 ? 'bg-rose-500' : budgetPct >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${budgetPct}%"></div></div>
-              <div class="pp-num text-[11px] text-slate-400 truncate">${summary.budgetUsedPercent}% of ${fmtINR(overallLimit)}${forecastMonthPaise > 0 ? ` · Pace: ${fmtINR(forecastMonthPaise)}` : ''}</div>
+              <div class="pp-num text-[11px] text-slate-400 truncate">${summary.budgetUsedPercent}% of ${fmtINR(overallLimit)} · ${esc(budgetRangeLabel)}</div>
             </div>
-          ` : `<button type="button" class="text-left text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline" data-nav="budgets">Set monthly budget →</button>`}
+          ` : `<button type="button" class="text-left text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline" data-nav="budgets">Set budget →</button>`}
         </div>
       </div>
-
-      ${activeCustomBudgets.length ? `
-        <div class="pp-card p-4 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-400">Active Custom Budgets</h3>
-            <button type="button" class="text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline" data-nav="budgets">Manage &rarr;</button>
-          </div>
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            ${activeCustomBudgets.slice(0, 3).map((cb) => {
-              const p = Math.min(100, Math.round(Number(cb.usedPercent || 0)));
-              const isOver = Number(cb.remainingPaise) < 0;
-              return `
-                <div class="pp-surface-sub p-3 space-y-1.5">
-                  <div class="flex items-center justify-between gap-2 text-xs">
-                    <strong class="truncate">${esc(cb.name)}</strong>
-                    <span class="pp-num shrink-0 font-semibold ${isOver ? 'text-rose-600 dark:text-rose-400' : ''}">${cb.usedPercent}%</span>
-                  </div>
-                  <div class="pp-progress-track h-1.5">
-                    <div class="pp-bar-grow h-full rounded-full ${isOver ? 'bg-rose-500' : p >= 75 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}" style="width:${p}%"></div>
-                  </div>
-                  <div class="flex items-center justify-between text-[11px] text-slate-400 pp-num">
-                    <span>${esc(cb.start_date.slice(5))}–${esc(cb.end_date.slice(5))}</span>
-                    <span class="${isOver ? 'text-rose-600 dark:text-rose-400 font-medium' : ''}">${isOver ? `${fmtINR(Math.abs(cb.remainingPaise))} over` : `${fmtINR(cb.remainingPaise)} left`}</span>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      ` : ''}
 
       <!-- Trend & Monthly Comparison -->
       <div class="grid gap-4 lg:grid-cols-2">

@@ -39,7 +39,10 @@ router.get('/budgets', async (req, res, next) => {
         : null,
       categoryLimits,
       spentByCategory: summary.categories,
-      netSpentPaise: summary.netSpentPaise,
+      netSpentPaise: summary.budgetPeriodSpentPaise ?? summary.monthNetSpentPaise ?? summary.netSpentPaise,
+      budgetPeriodStart: summary.budgetPeriodStart,
+      budgetPeriodEnd: summary.budgetPeriodEnd,
+      budgetIsCustomPeriod: summary.budgetIsCustomPeriod,
       todaySpentPaise: summary.todaySpentPaise,
       todayDate: summary.todayDate
     });
@@ -66,6 +69,16 @@ router.put('/budgets', async (req, res, next) => {
       : [50, 75, 90, 100];
     const rolloverEnabled = req.body?.rolloverEnabled ? 1 : 0;
     const resetDay = Math.min(28, Math.max(1, Number(req.body?.resetDay || 1)));
+    const rawStart = String(req.body?.periodStart || '').trim();
+    const rawEnd = String(req.body?.periodEnd || '').trim();
+    const periodStart = /^\d{4}-\d{2}-\d{2}$/.test(rawStart) ? rawStart : null;
+    const periodEnd = /^\d{4}-\d{2}-\d{2}$/.test(rawEnd) ? rawEnd : null;
+    if ((periodStart && !periodEnd) || (!periodStart && periodEnd)) {
+      return res.status(400).json({ error: 'Provide both Start Date and End Date for a custom budget period.' });
+    }
+    if (periodStart && periodEnd && periodStart > periodEnd) {
+      return res.status(400).json({ error: 'End Date must be on or after Start Date.' });
+    }
     const now = new Date().toISOString();
 
     let existing = await db.get(`SELECT id FROM budgets WHERE user_id = ? AND month_key = ?`, [req.user.id, monthKey]);
@@ -73,15 +86,15 @@ router.put('/budgets', async (req, res, next) => {
     if (!budgetId) {
       budgetId = newId('bdg');
       await db.run(
-        `INSERT INTO budgets (id, user_id, month_key, overall_limit_paise, daily_limit_paise, alert_thresholds_json, rollover_enabled, reset_day, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [budgetId, req.user.id, monthKey, overallLimitPaise, dailyLimitPaise, JSON.stringify(thresholds), rolloverEnabled, resetDay, now, now]
+        `INSERT INTO budgets (id, user_id, month_key, overall_limit_paise, daily_limit_paise, period_start, period_end, alert_thresholds_json, rollover_enabled, reset_day, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [budgetId, req.user.id, monthKey, overallLimitPaise, dailyLimitPaise, periodStart, periodEnd, JSON.stringify(thresholds), rolloverEnabled, resetDay, now, now]
       );
     } else {
       await db.run(
-        `UPDATE budgets SET overall_limit_paise = ?, daily_limit_paise = ?, alert_thresholds_json = ?, rollover_enabled = ?, reset_day = ?, updated_at = ?
+        `UPDATE budgets SET overall_limit_paise = ?, daily_limit_paise = ?, period_start = ?, period_end = ?, alert_thresholds_json = ?, rollover_enabled = ?, reset_day = ?, updated_at = ?
          WHERE id = ? AND user_id = ?`,
-        [overallLimitPaise, dailyLimitPaise, JSON.stringify(thresholds), rolloverEnabled, resetDay, now, budgetId, req.user.id]
+        [overallLimitPaise, dailyLimitPaise, periodStart, periodEnd, JSON.stringify(thresholds), rolloverEnabled, resetDay, now, budgetId, req.user.id]
       );
     }
 
